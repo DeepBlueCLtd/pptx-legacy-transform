@@ -127,11 +127,11 @@ jobs:
           branch: ${{ env.BUMP_BRANCH }}
           delete-branch: true
           commit-message: |
-            Upgrade GramFrame to ${{ steps.describe.outputs.version }}
+            [minor] Upgrade GramFrame to ${{ steps.describe.outputs.version }}
 
             Automated bump from ${{ steps.check.outputs.previous }} by the
             bump-gramframe workflow: update_gramframe.py, theme/sync.py.
-          title: 'Upgrade GramFrame to ${{ steps.describe.outputs.version }}'
+          title: '[minor] Upgrade GramFrame to ${{ steps.describe.outputs.version }}'
           body: ${{ steps.describe.outputs.body }}
 
       - name: Fail the run if the suite failed

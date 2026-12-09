@@ -34,6 +34,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Every tag and commit: the version is decided from the previous
+          # aaac-pipeline-v* tag and the [minor]/[major] markers since it.
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -59,22 +63,34 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python .github/scripts/update_gramframe.py --check
 
+      # Semantic version, tagged aaac-pipeline-vX.Y.Z: patch by default,
+      # [minor] or [major] in a commit message (a PR title will do) since the
+      # previous release bumps that digit. See README.md, "Getting pipeline
+      # updates onto the target".
+      - name: Decide the version
+        run: python .github/scripts/release_version.py >> "${GITHUB_ENV}"
+
+      # The version is stamped into the template's resources/template-version.txt
+      # inside the zip, so every Oxygen publish carries it.
       - name: Build the deliverable zip
         run: |
-          tag="v$(date -u +%Y.%m.%d)-${GITHUB_RUN_NUMBER}"
-          echo "TAG=${tag}" >> "${GITHUB_ENV}"
           python .github/scripts/package_release.py \
             --timestamp "$(git log -1 --format=%ct)" \
-            --out "dist/aaac-pipeline-${tag}.zip"
-          (cd dist && sha256sum "aaac-pipeline-${tag}.zip" > "aaac-pipeline-${tag}.zip.sha256")
+            --version "${VERSION}" --tag "${TAG}" --commit "${GITHUB_SHA}" \
+            --out "dist/${TAG}.zip"
+          (cd dist && sha256sum "${TAG}.zip" > "${TAG}.zip.sha256")
 
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          notes_start=()
+          if [ -n "${PREV_TAG}" ]; then
+            notes_start=(--notes-start-tag "${PREV_TAG}")
+          fi
           gh release create "${TAG}" \
-            "dist/aaac-pipeline-${TAG}.zip" \
-            "dist/aaac-pipeline-${TAG}.zip.sha256" \
-            --title "AAAC pipeline ${TAG}" \
+            "dist/${TAG}.zip" \
+            "dist/${TAG}.zip.sha256" \
+            --title "AAAC pipeline v${VERSION}" \
             --target "${GITHUB_SHA}" \
-            --generate-notes
+            --generate-notes "${notes_start[@]}"

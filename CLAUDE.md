@@ -421,6 +421,18 @@ publish cannot be verified locally** — it is a manual Oxygen run. The
 cross-file wiring guard in `test_package_release.py` is what stands between an
 edit and that run.
 
+### Release versions
+
+`package-release.yml` tags each release `aaac-pipeline-vX.Y.Z`
+(`.github/scripts/release_version.py`): patch by default, `[minor]` or
+`[major]` in any commit message (a PR title will do) since the previous tag
+bumps that digit. Use `[minor]` for anything worth re-transferring (rendering,
+behaviour, a GramFrame upgrade) and `[major]` when the receiving procedure
+changes. The packager stamps the version into the archive's copy of
+`theme/pptx-transform/resources/template-version.txt`, which Oxygen carries
+into every publish; the committed file is an `(unreleased)` placeholder and is
+never rewritten in the tree. Full detail: README.md, "Release versions".
+
 ### Upgrading the vendored GramFrame bundle
 
 GramFrame (`DeepBlueCLtd/GramFrame`) is the gram viewer. Its bundle is
@@ -445,7 +457,8 @@ python -m unittest discover tests/
 Commit all the resulting files (normally 16: a bundle and a `VERSION` in each
 of 8 places) as `Upgrade GramFrame to vX.Y.Z`, then open a PR. **Merging that
 PR is the template release**: it touches `theme/**`, so `package-release.yml`
-cuts a new `aaac-pipeline-v…` zip with the bundle in it. Nothing else needs
+cuts a new `aaac-pipeline-vX.Y.Z` zip with the bundle in it. Put `[minor]`
+in the PR title: a new GramFrame changes what a gram page renders. Nothing else needs
 doing, and no release is created by hand. That workflow also runs `--check`
 and **refuses to release a stale pin** (issue #181), so an upstream GramFrame
 release blocks every later template release until the bump is merged.
