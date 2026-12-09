@@ -513,7 +513,7 @@ caches, sets `sys.argv`, then `runpy.run_path`s the canonical script.
 Every merge to `main` that touches a deliverable file (canonical
 `scripts/*.py`, the root wrapper templates, `static/`, `theme/`, `stock.wav`,
 `requirements.txt`, this README) runs the *Package release* workflow,
-which publishes a GitHub release carrying `aaac-pipeline-vYYYY.MM.DD-N.zip`
+which publishes a GitHub release carrying `aaac-pipeline-vX.Y.Z.zip`
 and a matching `.sha256` file. The zip mirrors the target layout above —
 the canonical `scripts\` tree, `static\`, `theme\` and `stock.wav` at the
 root, and the wrapper templates under `wrappers\` — so an update is:
@@ -534,6 +534,32 @@ root, and the wrapper templates under `wrappers\` — so an update is:
    shows whether an existing wrapper template gained anything worth
    merging; the canonical `scripts\` it drives has already updated
    underneath it either way.
+
+#### Release versions
+
+Releases are numbered with semantic versions and tagged
+`aaac-pipeline-vX.Y.Z`; the first is **1.0.0**. (The calendar-tagged releases
+before it, `v2026.11.27-86` and so on, stay on the releases page as a record.)
+The number tells the receiving operator whether to act:
+
+| Digit | How it is chosen | Meaning for the target |
+| --- | --- | --- |
+| Patch | the default | Cosmetic or internal. The target can stay as it is. |
+| Minor | `[minor]` in a commit message or PR title | Worth transferring: new behaviour or changed rendering (a GramFrame upgrade, a template CSS/XSLT change, a new pipeline feature). |
+| Major | `[major]` in a commit message or PR title | Must transfer, and the receiving procedure changed (a new Oxygen base, a renamed or removed payload file, a wrapper whose Config block must be re-tuned). |
+
+Every commit since the previous release is scanned for the marker, and
+`[major]` wins over `[minor]`. The decision is
+`.github/scripts/release_version.py`.
+
+**Reading the version off a published output.** The release stamps its
+version into `theme\pptx-transform\resources\template-version.txt` inside
+the zip. Oxygen copies the template's `resources\` into every publish, so any
+publication built from that template carries it at
+`oxygen-webhelp\template\resources\template-version.txt`, naming the
+version, the tag and the source commit. The file is committed with an
+`(unreleased)` placeholder, so a template copied from a working tree says so
+rather than saying nothing. Record the version in the transfer record.
 
 The unittest suite gates the publish, so a red `main` never cuts a release.
 If a deliverable change ever slips through without touching one of the
