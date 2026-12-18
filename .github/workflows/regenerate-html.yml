@@ -15,6 +15,7 @@ on:
       # the site should pick that up. It does re-run the DITA-OT build above
       # for a publish-only change, which is wasted work but keeps one writer
       # to gh-pages instead of two racing for the same branch.
+      - 'published/**'
       - 'demo/oxygen-sample/published/**'
   workflow_dispatch:
 
@@ -110,14 +111,18 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf gh-pages-checkout/oxygen
-          mkdir -p gh-pages-checkout/oxygen
-          cp -R main-checkout/demo/oxygen-sample/published/. gh-pages-checkout/oxygen/
+          mkdir -p gh-pages-checkout/oxygen/sample
+          # Every publication at oxygen/, the nine-page template sample under
+          # oxygen/sample/ (linked from oxygen/index.html).
+          cp -R main-checkout/published/. gh-pages-checkout/oxygen/
+          cp -R main-checkout/demo/oxygen-sample/published/. gh-pages-checkout/oxygen/sample/
           # Pages is case-sensitive where Windows is not, and these trees are
           # published from a Windows host. A missing entry point is the one
           # breakage worth failing the run for.
           for page in oxygen/index.html \
                       oxygen/instructor/main/index.html \
-                      oxygen/student/main/index.html; do
+                      oxygen/student/main/index.html \
+                      oxygen/sample/index.html; do
             test -f "gh-pages-checkout/${page}" || {
               echo "expected ${page} in the copied Oxygen tree" >&2
               exit 1

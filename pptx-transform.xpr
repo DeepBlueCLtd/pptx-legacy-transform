@@ -116,7 +116,7 @@
                                     <String>${cfd}</String>
                                 </field>
                                 <field name="outputDir">
-                                    <String>${pd}/demo/oxygen-sample/published/instructor/${cfn}</String>
+                                    <String>${cfd}/../../published/instructor/${cfn}</String>
                                 </field>
                                 <field name="tempDir">
                                     <String>${pd}/temp/instructor</String>
@@ -392,7 +392,7 @@
                                     <String>${cfd}</String>
                                 </field>
                                 <field name="outputDir">
-                                    <String>${pd}/demo/oxygen-sample/published/student/${cfn}</String>
+                                    <String>${cfd}/../../published/student/${cfn}</String>
                                 </field>
                                 <field name="tempDir">
                                     <String>${pd}/temp/student</String>

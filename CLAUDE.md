@@ -98,12 +98,13 @@ of every payload; `tests/test_package_release.py` enforces that.
 `theme/sync.py` (dev-host only; the packager skips `theme/*.py`) is the loop —
 run it with no arguments after any change. It copies overlay payloads into the
 template and on into the deployed `oxygen-webhelp/template/` of each committed
-build under `demo/oxygen-sample/published/`, so a CSS/JS edit is live on a hard
+build under `published/` (every publication) and `demo/oxygen-sample/published/`
+(the sample), so a CSS/JS edit is live on a hard
 refresh with **no republish**; and it normalises the per-publish `buildId` and
 sitemap `<lastmod>` stamps a fresh Oxygen publish leaves there, so the committed
 diff shows the design change and nothing else. The two `pptx-transform.xpr`
-scenarios publish straight into `published/` (`${pd}`-relative, so any clone
-works); republish only when the DITA or a `.opt` parameter changed.
+scenarios publish to `${cfd}/../../published/<edition>/${cfn}` — the
+`published/` beside the ditamap's `dita/` tree, so any clone works; republish only when the DITA or a `.opt` parameter changed.
 
 Keep every new styling hook in the **DITA source** (an `outputclass` on the
 element), never in a publish-time HTML rewrite — the topic body DOM is
@@ -201,7 +202,8 @@ suite has run against. The tag is recorded in each copy's `VERSION`, and
 every copy must be byte-identical (`tests/test_package_release.py`):
 `theme/gramframe-oxygen/resources/` (master), `scripts/vendor/gramframe/`,
 `presentation/assets/embeds/`, then `theme/pptx-transform/resources/` and the
-four `demo/oxygen-sample/published/**` builds via `theme/sync.py`.
+committed Oxygen builds under `published/` and `demo/oxygen-sample/published/`
+via `theme/sync.py`.
 Full detail: `theme/gramframe-oxygen/README.md` — "Bumping GramFrame".
 
 **Do not edit the bundle or `VERSION` by hand.** The bump is always:
@@ -213,8 +215,8 @@ python theme/sync.py                                 # -> template + committed s
 python -m unittest discover tests/
 ```
 
-Commit all the resulting files (normally 16: a bundle and a `VERSION` in each
-of 8 places) as `Upgrade GramFrame to vX.Y.Z`, then open a PR. **Merging that
+Commit all the resulting files (a bundle and a `VERSION` in each vendored
+copy and each committed build) as `Upgrade GramFrame to vX.Y.Z`, then open a PR. **Merging that
 PR is the template release**: it touches `theme/**`, so `package-release.yml`
 cuts a new `aaac-pipeline-vX.Y.Z` zip with the bundle in it. Put `[minor]`
 in the PR title: a new GramFrame changes what a gram page renders. Nothing else needs

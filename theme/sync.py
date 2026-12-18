@@ -20,8 +20,8 @@ It does three things, each idempotent:
    so a CSS or JS edit is live in the browser on a hard refresh with **no
    republish**: Oxygen deploys these files verbatim.
 3. Normalises the per-publish stamps a fresh Oxygen publish leaves in
-   ``demo/oxygen-sample/published/`` (see ``_normalise``).  That tree is
-   committed, and without this every republish would rewrite every page and
+   ``published/`` and ``demo/oxygen-sample/published/`` (see
+   ``_normalise``).  Both trees are committed, and without this every republish would rewrite every page and
    bury the design change in the diff.
 
 Republish from Oxygen (the scenarios write straight into ``published/``) only
@@ -38,7 +38,14 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 THEME_ROOT = REPO_ROOT / "theme"
 TEMPLATE = THEME_ROOT / "pptx-transform"
-PUBLISHED = REPO_ROOT / "demo" / "oxygen-sample" / "published"
+# The committed Oxygen builds: every publication of dita/ at the repo root,
+# and the nine-page sample under demo/. Each pptx-transform.xpr scenario
+# writes to ${cfd}/../../published/<edition>/${cfn}, i.e. the published/
+# folder beside whichever dita/ tree the ditamap came from.
+PUBLISHED_ROOTS = (
+    REPO_ROOT / "published",
+    REPO_ROOT / "demo" / "oxygen-sample" / "published",
+)
 
 # Where Oxygen lands a publishing template's own files inside its output.
 DEPLOYED_TEMPLATE = "oxygen-webhelp/template"
@@ -117,11 +124,10 @@ def published_builds():
     left this matching nothing at all — and then sync.py reported "everything
     already in sync" while deploying nothing and normalising nothing.
     """
-    if not PUBLISHED.is_dir():
-        return []
     return sorted({
         deployed.parent.parent
-        for deployed in PUBLISHED.glob("**/" + DEPLOYED_TEMPLATE)
+        for root in PUBLISHED_ROOTS if root.is_dir()
+        for deployed in root.glob("**/" + DEPLOYED_TEMPLATE)
         if deployed.is_dir()
     })
 
@@ -137,7 +143,7 @@ def sync_builds() -> int:
     written = 0
     for build in published_builds():
         deployed = build / DEPLOYED_TEMPLATE
-        label = build.relative_to(PUBLISHED).as_posix()
+        label = build.relative_to(REPO_ROOT).as_posix()
         for src in sorted(TEMPLATE.rglob("*")):
             if not src.is_file():
                 continue

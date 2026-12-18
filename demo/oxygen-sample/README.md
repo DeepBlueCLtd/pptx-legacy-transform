@@ -61,7 +61,7 @@ associated with this tree's ditamaps:
 |---|---|---|
 | Input | `demo/oxygen-sample/dita/main/main.ditamap` | same |
 | DITAVAL | `${cfd}/../instructor.ditaval` | `${cfd}/../trainee.ditaval` |
-| Output | `${pd}/demo/oxygen-sample/published/instructor/${cfn}` | `${pd}/demo/oxygen-sample/published/student/${cfn}` |
+| Output | `${cfd}/../../published/instructor/${cfn}` | `${cfd}/../../published/student/${cfn}` |
 | Temp | under `temp/` (already git-ignored) | under `temp/` |
 
 The DITAVAL path is relative to the ditamap's folder (`${cfd}`), so the same
@@ -73,9 +73,9 @@ The scenarios publish **straight into the committed tree**. Afterwards run:
 python theme/sync.py          # normalises the fresh publish's stamps
 ```
 
-Those same two scenarios are also associated with the full maps under `dita/`.
-If you publish one of those here to look at something, it lands in `published/`
-too. Discard it (`git checkout` / `git clean`) before committing.
+Those same two scenarios publish the full maps under `dita/`. Because the output
+folder is relative to the ditamap (`${cfd}`), those builds land in the repo-root
+`published/`, never here.
 
 For a CSS or JS change there is no republish at all — `python theme/sync.py`
 pushes the overlay into `published/*/oxygen-webhelp/template/` and a hard
