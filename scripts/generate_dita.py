@@ -2089,10 +2089,17 @@ def emit_test_ditamap(
 # Reports
 # -----------------------------------------------------------------------------
 
+# Each profile names BOTH audience tokens the generator stamps, the other
+# edition's as an explicit include. An include is DITA-OT's default action
+# anyway, so the output is unchanged; what it buys is a quiet build. A token
+# the DITAVAL has no rule for makes DITA-OT log "No rule for audience=... was
+# found in the DITAVAL file" (DOTJ031I) on every publish, which Oxygen surfaces
+# as a warning the operator then has to learn to ignore.
 TRAINEE_DITAVAL = (
     '<?xml version="1.0" encoding="UTF-8"?>\n'
     '<val>\n'
     '  <prop att="audience" val="-trainee" action="exclude"/>\n'
+    '  <prop att="audience" val="student-only" action="include"/>\n'
     '</val>\n'
 )
 
@@ -2113,6 +2120,7 @@ INSTRUCTOR_DITAVAL = (
     '<?xml version="1.0" encoding="UTF-8"?>\n'
     '<val>\n'
     '  <prop att="audience" val="student-only" action="exclude"/>\n'
+    '  <prop att="audience" val="-trainee" action="include"/>\n'
     '</val>\n'
 )
 

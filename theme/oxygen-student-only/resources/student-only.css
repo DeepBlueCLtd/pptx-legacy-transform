@@ -4,11 +4,10 @@
  * generate_dita.py stamps the in-body 7 Questions section on every gram page
  * with audience="student-only", plus a matching "7 Questions" jump link in the
  * gram-nav bar. instructor.ditaval excludes that audience, so a build filtered
- * with it never carries either. But the Oxygen instructor scenario is normally
- * run with NO DITAVAL at all ("instructor.ditaval, or blank" -
- * theme/oxygen-hide-search/README.md), and an unfiltered build keeps every
- * student-only block - so the instructor saw the 7 Questions image on every
- * gram page.
+ * with it never carries either, and the instructor scenario now sets it as
+ * args.filter. This file is the FALLBACK for an instructor scenario run with
+ * NO DITAVAL at all: an unfiltered build keeps every student-only block - which
+ * is how the instructor came to see the 7 Questions image on every gram page.
  *
  * Re-tagging the content would not help: what is missing is the filter, not
  * the tag. So this hides it at render time, keyed off the edition marker

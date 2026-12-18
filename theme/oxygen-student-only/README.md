@@ -2,9 +2,11 @@
 
 Every gram page carries a **7 Questions** section and a matching "7 Questions"
 jump link, both tagged `audience="student-only"` by `generate_dita.py`.
-`instructor.ditaval` strips them — but the Oxygen instructor scenario is
-normally published with **no DITAVAL at all**, and an unfiltered build keeps
-them, so instructors saw the 7 Questions image on every gram.
+`instructor.ditaval` strips them, and the instructor scenario now sets it as
+`args.filter` (README, "Create the instructor scenario"). This CSS is the
+**fallback** for a scenario published with no DITAVAL at all: an unfiltered
+build keeps both, which is how instructors came to see the 7 Questions image
+on every gram.
 
 `resources/student-only.css` hides both at render time on any page whose
 edition marker says *instructor*. The marker is the one

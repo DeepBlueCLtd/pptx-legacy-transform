@@ -1272,8 +1272,15 @@ never overwrites a previous publication's output.
    | Output directory | `Z:\html\instructor\${cfn}` |
    | Temporary files directory | `Z:\dita-temp\${cfn}` |
 
-   Leave `args.filter` (on the **Parameters** tab) blank — the instructor
-   edition includes all content with no audience filtering.
+   On the **Parameters** tab, set `args.filter` to `Z:\dita\instructor.ditaval`
+   — the file `generate_dita.py` writes beside `trainee.ditaval`. It strips the
+   one piece of student-only content (the in-body 7 Questions section,
+   `audience="student-only"`) and keeps everything else. Left blank, the
+   section still reaches the HTML and is only hidden by
+   `resources/student-only.css`; and a filter that has no rule for
+   `student-only` makes Oxygen end every publish with *"No rule for
+   audience=student-only was found in the DITAVAL file"*. Both generated
+   DITAVALs name both audience tokens, so neither edition logs that.
 
 3. On the **Templates** tab, select `theme\pptx-transform\pptx-transform.opt` —
    the project's own publishing template, which carries every overlay from
@@ -1313,6 +1320,11 @@ machine** — not in the template:
 | `webhelp.protection.text` | `COMMERCIALLY SENSITIVE` | The marking |
 | `webhelp.show.protection` | `yes` | Only the literal `yes` shows the bars |
 | `webhelp.protection.background.color` | *(empty)* | Empty = the fixed colour in the template; set a CSS colour to override for this export |
+
+Type the names **exactly** as above. Oxygen accepts a parameter of any name
+without complaint, and nothing reads one it does not recognise: a colour set
+as, say, `wh-header-background-color` leaves the bar at the template's own
+green (`#bfebb9`, pinned in `resources/protection.css`), with no warning.
 
 Set the same values on **both** scenarios. This is deliberately a scenario
 parameter and not template markup: editing the template means transferring a
