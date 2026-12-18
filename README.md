@@ -513,7 +513,7 @@ caches, sets `sys.argv`, then `runpy.run_path`s the canonical script.
 Every merge to `main` that touches a deliverable file (canonical
 `scripts/*.py`, the root wrapper templates, `static/`, `theme/`, `stock.wav`,
 `requirements.txt`, this README) runs the *Package release* workflow,
-which publishes a GitHub release carrying `aaac-pipeline-vYYYY.MM.DD-N.zip`
+which publishes a GitHub release carrying `aaac-pipeline-vX.Y.Z.zip`
 and a matching `.sha256` file. The zip mirrors the target layout above —
 the canonical `scripts\` tree, `static\`, `theme\` and `stock.wav` at the
 root, and the wrapper templates under `wrappers\` — so an update is:
@@ -534,6 +534,32 @@ root, and the wrapper templates under `wrappers\` — so an update is:
    shows whether an existing wrapper template gained anything worth
    merging; the canonical `scripts\` it drives has already updated
    underneath it either way.
+
+#### Release versions
+
+Releases are numbered with semantic versions and tagged
+`aaac-pipeline-vX.Y.Z`; the first is **1.0.0**. (The calendar-tagged releases
+before it, `v2026.11.27-86` and so on, stay on the releases page as a record.)
+The number tells the receiving operator whether to act:
+
+| Digit | How it is chosen | Meaning for the target |
+| --- | --- | --- |
+| Patch | the default | Cosmetic or internal. The target can stay as it is. |
+| Minor | `[minor]` in a commit message or PR title | Worth transferring: new behaviour or changed rendering (a GramFrame upgrade, a template CSS/XSLT change, a new pipeline feature). |
+| Major | `[major]` in a commit message or PR title | Must transfer, and the receiving procedure changed (a new Oxygen base, a renamed or removed payload file, a wrapper whose Config block must be re-tuned). |
+
+Every commit since the previous release is scanned for the marker, and
+`[major]` wins over `[minor]`. The decision is
+`.github/scripts/release_version.py`.
+
+**Reading the version off a published output.** The release stamps its
+version into `theme\pptx-transform\resources\template-version.txt` inside
+the zip. Oxygen copies the template's `resources\` into every publish, so any
+publication built from that template carries it at
+`oxygen-webhelp\template\resources\template-version.txt`, naming the
+version, the tag and the source commit. The file is committed with an
+`(unreleased)` placeholder, so a template copied from a working tree says so
+rather than saying nothing. Record the version in the transfer record.
 
 The unittest suite gates the publish, so a red `main` never cuts a release.
 If a deliverable change ever slips through without touching one of the
@@ -737,13 +763,13 @@ installs, not the user-folder install.
    (several source decks fold into one `week-N/` folder, and within-week
    collisions renumber via `target_gram_id`), a published `week-N/gram-NN` no
    longer matches the publication / week / gram number you would search for in
-   the source PPTX. Each gram page therefore carries a visible
+   the source PPTX. Each gram page can therefore carry a visible
    **instructor-only** block mapping it back: source publication, source
    chapter/deck title, original `gram_id`, the published week + gram number, and
    the analysis image's source path. It is the fast way to trace a published
    page — e.g. one whose analysis image failed to load — to the deck it came
-   from. The block is **on by default during the current debugging phase**; pass
-   `--no-debug-provenance` to suppress it. It is tagged `audience="-trainee"` so
+   from. The block is **off by default**; pass `--debug-provenance` (or
+   uncomment it in `write.py`) to stamp it. It is tagged `audience="-trainee"` so
    it never leaks into a student edition.
 
 6. **Stage 6 — Build verification (Oxygen).** Build both the instructor
@@ -1002,7 +1028,7 @@ canonical air-gapped test surface.
 | CSV opens with garbled non-ASCII vessel names in Excel. | The file lost its BOM during Save As. | Re-export from Excel via *File → Save As → CSV UTF-8*. |
 | `UnicodeDecodeError` when running `write.py`/`dedupe.py` after editing the CSV in Excel. | Excel's default *"CSV (Comma delimited)"* save writes Windows ANSI (cp1252), not UTF-8; older builds of the reader were strict utf-8. | Fixed: the readers now fall back to cp1252, so the **default save just works** — you no longer need the awkward *"CSV (MS-DOS)"* option, and the fallback is logged at DEBUG (no console warning). For a byte-clean round-trip, prefer *Save As → CSV UTF-8*. |
 | `generate_dita.py` warns "Asset missing, href will dangle". | `png_path` (or the WAV's `link_href`) does not resolve to a file under `--image-root`. | Check the path in the CSV row, or pass a different `--image-root`. The topic is emitted with its intended local href anyway — once the asset is in place at the expected source path, re-running the generator copies it without touching the topic XML. |
-| Oxygen / DITA-OT reports `[DOTX008E] The resource '…analysis-20sheet-20.png' cannot be loaded`. | The topic references an asset (here an analysis sheet PNG) that is not present in the built tree — the source file was missing at generate time, so the generator dangled the href. (`-20` is DITA-OT's rendering of the URL-escaped space `%20` in the original filename.) | Catch it upstream: `extract_to_csv.py` now flags any referenced-but-missing asset with `asset file missing on disk` in the CSV `warnings` column and an enumerated `extract.log` list, so re-run extraction and triage those rows (restore the source file, or drop the row) before publishing. To map a published `week-N/gram-NN` back to the source deck/gram it came from, read the source-provenance block at the top of the gram page (on by default for now; `--no-debug-provenance` suppresses it). |
+| Oxygen / DITA-OT reports `[DOTX008E] The resource '…analysis-20sheet-20.png' cannot be loaded`. | The topic references an asset (here an analysis sheet PNG) that is not present in the built tree — the source file was missing at generate time, so the generator dangled the href. (`-20` is DITA-OT's rendering of the URL-escaped space `%20` in the original filename.) | Catch it upstream: `extract_to_csv.py` now flags any referenced-but-missing asset with `asset file missing on disk` in the CSV `warnings` column and an enumerated `extract.log` list, so re-run extraction and triage those rows (restore the source file, or drop the row) before publishing. To map a published `week-N/gram-NN` back to the source deck/gram it came from, regenerate with `--debug-provenance` and read the source-provenance block at the top of the gram page (off by default). |
 | Every published page 404s, and the content sits one folder deeper than the links expect — e.g. `html\instructor\main\main\week-1\week_1.html` exists but `html\instructor\main\week-1\week_1.html` (the link `index.html` uses) does not. The outer folder holds only `index.html` and the CSS/resources. | A topic referenced a file **outside its publication folder**, so DITA-OT resolved the job root to the *parent* of the map's folder and mirrored that extra tier into the output — stranding `index.html` and every generated link one level above the content. The usual source was a cross-publication deduplication redirect: `deduplicate_csv.py` grouped byte-identical assets by content alone, so a gram an assessment deck reuses from the week it came from was redirected as `..\..\..\<other-pub>\…` (issue #164). One such reference nests the whole publication. | Fixed on both sides: dedupe no longer groups across publications, and the generator refuses a cross-publication redirect (copying the asset locally with a `lies outside the publication` warning) so an older CSV heals without re-running dedupe. Re-run `dedupe.py` then `write.py`, and republish. To confirm a tree is clean before publishing, check that no `href` in `dita\<pub>\` resolves outside `<pub>\`. |
 | `GLC missing bandwidth` / `bandcentre` warnings in CSV. | Source GLC is missing those band elements (R6). | An **image** GLC-backed gram needs `bandwidth` / `bandcentre` for GramFrame — fix the GLC; see next row. (`time_end` is measured from the image, not the GLC — issue #148 — so a missing `bottom_crop` is no longer warned. `.wav` rows, analysis-sheet rows and dangling GLC rows are exempt.) |
 | `gram time period unknown — could not read image height` warning in CSV. | The gram's image is present on disk but its pixel height couldn't be read (unrecognised/corrupt PNG/JPEG/GIF), so `time_end` is blank (issue #148). | Confirm the file is a valid image in the expected format and re-run; if the image itself is missing you'll instead see `asset file missing on disk` (drop the correct image in). This is a warning, not a fail-fast. |
@@ -1246,8 +1272,15 @@ never overwrites a previous publication's output.
    | Output directory | `Z:\html\instructor\${cfn}` |
    | Temporary files directory | `Z:\dita-temp\${cfn}` |
 
-   Leave `args.filter` (on the **Parameters** tab) blank — the instructor
-   edition includes all content with no audience filtering.
+   On the **Parameters** tab, set `args.filter` to `Z:\dita\instructor.ditaval`
+   — the file `generate_dita.py` writes beside `trainee.ditaval`. It strips the
+   one piece of student-only content (the in-body 7 Questions section,
+   `audience="student-only"`) and keeps everything else. Left blank, the
+   section still reaches the HTML and is only hidden by
+   `resources/student-only.css`; and a filter that has no rule for
+   `student-only` makes Oxygen end every publish with *"No rule for
+   audience=student-only was found in the DITAVAL file"*. Both generated
+   DITAVALs name both audience tokens, so neither edition logs that.
 
 3. On the **Templates** tab, select `theme\pptx-transform\pptx-transform.opt` —
    the project's own publishing template, which carries every overlay from
@@ -1287,6 +1320,11 @@ machine** — not in the template:
 | `webhelp.protection.text` | `COMMERCIALLY SENSITIVE` | The marking |
 | `webhelp.show.protection` | `yes` | Only the literal `yes` shows the bars |
 | `webhelp.protection.background.color` | *(empty)* | Empty = the fixed colour in the template; set a CSS colour to override for this export |
+
+Type the names **exactly** as above. Oxygen accepts a parameter of any name
+without complaint, and nothing reads one it does not recognise: a colour set
+as, say, `wh-header-background-color` leaves the bar at the template's own
+green (`#bfebb9`, pinned in `resources/protection.css`), with no warning.
 
 Set the same values on **both** scenarios. This is deliberately a scenario
 parameter and not template markup: editing the template means transferring a
@@ -1385,6 +1423,58 @@ that link into a `glc:` link that hands the `.glc`'s full path to the legacy
 replay tool, and adds a **Copy path** fallback (paste into Win+R). Each student
 PC needs the `glc:` handler, which the system administrator deploys by Group
 Policy — see `theme/glc-launch/README.md` (issue #199).
+
+##### Installing the `glc:` handler by hand (whole PC)
+
+For a PC outside Group Policy, or to check or re-install the handler on one
+PC, use the two files in `theme/glc-launch/client/`. The release zip carries
+them too, so on the target they are at `ROOT\theme\glc-launch\client\`:
+
+| File | What it is |
+| --- | --- |
+| `glc-launch.ps1` | The handler. Decodes the `glc:` link and opens the `.glc` with whatever opens `.glc` files (the replay tool). Refuses anything that is not an existing `.glc`. |
+| `glc-protocol.reg` | Registers `glc:` links for **every user of the PC** (`HKLM\SOFTWARE\Classes\glc`) to run the handler. Imported once, by the administrator. |
+
+The handler is machine-wide because ordinary accounts on the target may have
+registry editing blocked: a per-user (`HKCU`) import works only for the account
+that ran it. To install:
+
+1. Put `glc-launch.ps1` where **every** user can reach it by the same path.
+   The `.reg` names `N:\legacy_config\glc-launch.ps1`; to use another
+   location, edit the `.reg`'s last line in Notepad, writing every backslash
+   twice (`N:\\legacy_config\\glc-launch.ps1`). A drive letter works only if
+   that drive is mapped in each user's logon; a `\\server\share\...` path
+   does not depend on it.
+2. Log in as the **administrator** and import the `.reg`: double-click it and
+   accept the warning, or in an elevated `cmd` run
+   `reg import glc-protocol.reg`.
+3. Check: `reg query "HKLM\SOFTWARE\Classes\glc" /s` should show a command
+   ending `-File "N:\legacy_config\glc-launch.ps1" "%1"`.
+4. Log in as an **ordinary user** and check the script runs: Win+R, paste
+   `glc:C%3A%5Cnope.glc`, Enter. A **"Gram file not found: C:\nope.glc"** box
+   means the chain works; nothing at all means the script path does not
+   resolve for that user, or PowerShell's execution policy is blocking it
+   (`Get-ExecutionPolicy -List`).
+5. Click **WAV N** on a gram page opened from the mapped drive. The browser
+   asks once (per user) whether to open Windows PowerShell; the replay tool
+   then opens.
+
+`.glc` files must open with the replay tool when double-clicked. That
+association is per-user, so each user makes it once (and again after a
+rebuild), as normal practice; until they do, a click shows Windows' "How do
+you want to open this?" dialog — pick the replay tool there. (`assoc .glc`
+reports nothing even when it works.)
+
+A per-user entry overrides the machine-wide one. If an account imported the
+older per-user `.reg`, remove that entry while logged in as that account:
+`reg delete "HKCU\Software\Classes\glc" /f`.
+
+To remove the handler: as administrator,
+`reg delete "HKLM\SOFTWARE\Classes\glc" /f`, then delete the script. Do this
+before a PC moves to the Group Policy route. If `.reg` files are blocked, the
+`reg add` commands in `theme/glc-launch/client/TRIAL.md` work with
+`HKLM\SOFTWARE\Classes` in place of `HKCU\Software\Classes`, from an
+elevated `cmd`.
 
 #### Resulting folder layout
 

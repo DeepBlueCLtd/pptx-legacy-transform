@@ -421,6 +421,74 @@ publish cannot be verified locally** — it is a manual Oxygen run. The
 cross-file wiring guard in `test_package_release.py` is what stands between an
 edit and that run.
 
+### Release versions
+
+`package-release.yml` tags each release `aaac-pipeline-vX.Y.Z`
+(`.github/scripts/release_version.py`): patch by default, `[minor]` or
+`[major]` in any commit message (a PR title will do) since the previous tag
+bumps that digit. Use `[minor]` for anything worth re-transferring (rendering,
+behaviour, a GramFrame upgrade) and `[major]` when the receiving procedure
+changes. The packager stamps the version into the archive's copy of
+`theme/pptx-transform/resources/template-version.txt`, which Oxygen carries
+into every publish; the committed file is an `(unreleased)` placeholder and is
+never rewritten in the tree. Full detail: README.md, "Release versions".
+
+### Upgrading the vendored GramFrame bundle
+
+GramFrame (`DeepBlueCLtd/GramFrame`) is the gram viewer. Its bundle is
+**committed and pinned**, never downloaded at package time, because the
+release zip has to be deterministic and the bundle has to be one the test
+suite has run against. The tag is recorded in each copy's `VERSION`, and
+every copy must be byte-identical (`tests/test_package_release.py`):
+`theme/gramframe-oxygen/resources/` (master), `scripts/vendor/gramframe/`,
+`presentation/assets/embeds/`, then `theme/pptx-transform/resources/` and the
+four `demo/oxygen-sample/published/**` builds via `theme/sync.py`.
+Full detail: `theme/gramframe-oxygen/README.md` — "Bumping GramFrame".
+
+**Do not edit the bundle or `VERSION` by hand.** The bump is always:
+
+```bash
+python .github/scripts/update_gramframe.py --check   # exit 1 = stale
+python .github/scripts/update_gramframe.py           # fetch zip, write every vendored copy + VERSION
+python theme/sync.py                                 # -> template + committed sample builds
+python -m unittest discover tests/
+```
+
+Commit all the resulting files (normally 16: a bundle and a `VERSION` in each
+of 8 places) as `Upgrade GramFrame to vX.Y.Z`, then open a PR. **Merging that
+PR is the template release**: it touches `theme/**`, so `package-release.yml`
+cuts a new `aaac-pipeline-vX.Y.Z` zip with the bundle in it. Put `[minor]`
+in the PR title: a new GramFrame changes what a gram page renders. Nothing else needs
+doing, and no release is created by hand. That workflow also runs `--check`
+and **refuses to release a stale pin** (issue #181), so an upstream GramFrame
+release blocks every later template release until the bump is merged.
+`bump-gramframe.yml` runs the same sequence every Monday (or via *Run
+workflow*) and opens a PR on `bump/gramframe`. Check for that PR before
+opening another one.
+
+**Release lookup.** The script asks the releases API for the latest
+release first. If the API refuses (a Claude Code cloud session is scoped to
+this repo, so it gets a 403), it reads the tag from the redirect that
+`https://github.com/DeepBlueCLtd/GramFrame/releases/latest/download/…` gives.
+That is the same "latest" (formal releases only), and the zip URL is built by
+the `gramframe-<version>.zip` naming convention. So the commands above work
+unchanged in a cloud session, and it prints "latest tag … read from the
+download redirect" when it took this route. Only when **both** lookups fail
+does `--check` print "could not reach …" and exit 0. Treat that as *unknown*,
+not *current*. The lookup logic is covered by `tests/test_update_gramframe.py`.
+
+**Review the bump; a passing suite isn't enough.** The suite treats the
+bundle as opaque, but the theme overlays override GramFrame's own DOM:
+`theme/gram-fill-width/` overrides the inline sizes on
+`.gram-frame-container` / `svg.gram-frame-svg`, and
+`tests/test_theme_gram_fill_width.py` hard-codes the bundle's z-index
+ceiling. Before merging, diff the upstream source between the old and new
+tags. A shallow clone is enough: `git log` / `git diff vOLD..vNEW -- src`,
+looking for z-index, inline width/height, and the two class names above. List
+the upstream changes in the PR body, and open a gram page in the committed
+sample build to check it visually. GramFrame is the renderer, so a bump is a
+visual change.
+
 ## Invariants to preserve
 
 - **Determinism / idempotency.** Re-running the same CSV produces byte-identical

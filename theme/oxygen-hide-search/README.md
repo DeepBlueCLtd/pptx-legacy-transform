@@ -17,7 +17,7 @@ scenario already passes — there is **nothing extra to configure**:
 
 | Scenario | `args.filter` | Result |
 | --- | --- | --- |
-| instructor | `instructor.ditaval`, or blank | box shown on every page |
+| instructor | `instructor.ditaval` (blank also works) | box shown on every page |
 | student | `…\trainee.ditaval` | box hidden on every page |
 
 `customSearchFlag.xsl` reads `args.filter`, **opens the DITAVAL**, and asks

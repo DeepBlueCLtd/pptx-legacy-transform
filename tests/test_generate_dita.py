@@ -340,17 +340,22 @@ class GenerateDitaTests(unittest.TestCase):
         self.assertIsNotNone(image, "PNG analysis assets render as <image>")
         self.assertEqual(image.get("href"), "gram12-analysis.png")
 
-    def test_debug_provenance_block_on_by_default_maps_published_to_source(self) -> None:
-        """The source-provenance block is ON by default (current debugging
-        phase): a plain build stamps each gram with an instructor-only note
+    def test_debug_provenance_block_maps_published_to_source(self) -> None:
+        """--debug-provenance stamps each gram with an instructor-only note
         mapping its published path back to the source publication, chapter/deck
         and original gram number, plus the analysis image's source path."""
-        rc = _run(self.out)  # no flag -> default on
+        rc = generate_dita.main([
+            "--csv", str(FIXTURES / "minimal.csv"),
+            "--out", str(self.out),
+            "--image-root", str(FIXTURES),
+            "--static-root", str(STATIC_ROOT),
+            "--debug-provenance",
+        ])
         self.assertEqual(rc, 0)
         topic = self.out / "main" / "nordic-fishing-vessels" / "gram-12" / "gram_12.dita"
         root = ET.parse(topic).getroot()
         note = root.find(".//body/note[@outputclass='debug-provenance']")
-        self.assertIsNotNone(note, "provenance note should be present by default")
+        self.assertIsNotNone(note, "provenance note should be present with the flag")
         # Instructor-only so it never leaks into a student edition.
         self.assertEqual(note.get("audience"), "-trainee")
         text = " ".join(p.text or "" for p in note.findall("p"))
@@ -359,22 +364,16 @@ class GenerateDitaTests(unittest.TestCase):
         self.assertIn("12", text)                       # source gram number
         self.assertIn("gram12_analysis.png", text)      # analysis image source path
 
-    def test_no_debug_provenance_block_when_suppressed(self) -> None:
-        """--no-debug-provenance suppresses the temporary block, so a build
-        passed that flag carries no debug note."""
-        rc = generate_dita.main([
-            "--csv", str(FIXTURES / "minimal.csv"),
-            "--out", str(self.out),
-            "--image-root", str(FIXTURES),
-            "--static-root", str(STATIC_ROOT),
-            "--no-debug-provenance",
-        ])
+    def test_no_debug_provenance_block_by_default(self) -> None:
+        """The provenance block is OFF by default, so a plain build carries no
+        debug note."""
+        rc = _run(self.out)  # no flag -> default off
         self.assertEqual(rc, 0)
         topic = self.out / "main" / "nordic-fishing-vessels" / "gram-12" / "gram_12.dita"
         root = ET.parse(topic).getroot()
         self.assertIsNone(
             root.find(".//note[@outputclass='debug-provenance']"),
-            "no debug provenance block should appear with --no-debug-provenance")
+            "no debug provenance block should appear by default")
 
     def test_gram_nav_panel_links_lofars_for_all_and_analysis_instructor_only(self) -> None:
         """A gram carries a single floating nav panel (``<p class="gram-nav">``).
@@ -1251,6 +1250,23 @@ class GenerateDitaTests(unittest.TestCase):
             '<?xml version="1.0" encoding="UTF-8"?>\n'
             '<val>\n'
             '  <prop att="audience" val="-trainee" action="exclude"/>\n'
+            '  <prop att="audience" val="student-only" action="include"/>\n'
+            '</val>\n',
+        )
+
+    def test_instructor_ditaval_emitted_with_exact_bytes(self) -> None:
+        """The mirror of the trainee profile. Each names both audience
+        tokens, so neither edition's publish logs DITA-OT's "No rule for
+        audience=... was found in the DITAVAL file" for the other's."""
+        _run(self.out)
+        ditaval = self.out / "instructor.ditaval"
+        self.assertTrue(ditaval.is_file(), f"missing {ditaval}")
+        self.assertEqual(
+            ditaval.read_text(encoding="utf-8"),
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<val>\n'
+            '  <prop att="audience" val="student-only" action="exclude"/>\n'
+            '  <prop att="audience" val="-trainee" action="include"/>\n'
             '</val>\n',
         )
 

@@ -54,12 +54,17 @@ Notes for the administrator:
   pre-approve `glc`; whether it accepts `file://` pages as an origin needs
   testing on one PC first. Otherwise students tick *Always allow* once — Edge
   does offer it for a `file://` page (trial, 2026-10-30).
-- **Association.** `.glc` files must already open with the replay tool when
-  double-clicked in Explorer (they do on a PC that runs the PowerPoint decks).
-  Where they don't, associate `.glc` with the replay tool (it takes the path as
-  `"%1"`) under a ProgID that is **not** `glc` — `Classes\glc` is the URL-scheme
-  key above, and a `.glc=glc` association would collide with it. The trial's
-  setup step 1 ([client/TRIAL.md](client/TRIAL.md)) has the commands.
+- **Association.** The handler opens the `.glc` exactly as a double-click in
+  Explorer does, so it relies on `.glc` opening with the replay tool. That is
+  **not** managed centrally, by decision: users re-associate `.glc` themselves
+  after a system update or rebuild, as normal working practice. Until they do,
+  a click shows Windows' "How do you want to open this?" dialog; picking the
+  replay tool there fixes it for later clicks. The choice is per-user and is
+  stored as Explorer's `UserChoice`, so `assoc .glc` reports nothing even when
+  it works. Anyone associating `.glc` by hand instead must use a ProgID that is
+  **not** `glc` — `Classes\glc` is the URL-scheme key above, and a `.glc=glc`
+  association would collide with it ([client/TRIAL.md](client/TRIAL.md),
+  setup step 1).
 - **Check.** Open a WAV gram page from the mapped drive and click **WAV N**.
   If the script is blocked by policy the link does nothing — use the fallback
   below.
@@ -70,11 +75,15 @@ are recorded on issue #199.
 
 ### Stand-alone PC (outside the domain only)
 
-`client/glc-protocol.reg` registers the same handler for the **current user**
-(HKCU, no admin rights), pointing at `C:\aaac\glc-launch.ps1`, and passes
-`-ExecutionPolicy Bypass` because a stand-alone PC has no policy permitting the
-script. Copy the script there (or edit the path in the `.reg`, doubling every
-backslash), then double-click the `.reg`. Not for domain PCs: use Group Policy.
+`client/glc-protocol.reg` registers the same handler for **every user of the
+PC** (`HKLM\SOFTWARE\Classes\glc`), pointing at
+`N:\legacy_config\glc-launch.ps1`, and passes `-ExecutionPolicy Bypass`
+because a stand-alone PC has no policy permitting the script. Import it once,
+as the administrator: ordinary accounts may have registry editing blocked, so
+a per-user import would reach only the account that ran it. The script path
+must resolve for every user (a mapped drive letter only if each logon maps
+it); edit it in the `.reg` if needed, doubling every backslash. Not for domain
+PCs: use Group Policy.
 
 ## Fallback: no handler installed
 
@@ -86,8 +95,8 @@ it in Explorer would.
 
 - **Group Policy:** remove the GPP items, or set their action to *Delete*; the
   next policy refresh removes the key and the script everywhere.
-- **Stand-alone PC:** delete `HKEY_CURRENT_USER\Software\Classes\glc` and the
-  script.
+- **Stand-alone PC:** as administrator, delete
+  `HKEY_LOCAL_MACHINE\SOFTWARE\Classes\glc` and the script.
 
 `client/` (including the trial plan, [TRIAL.md](client/TRIAL.md)) is PC-side install material, not template payload: `theme/sync.py`
 does not copy it into `theme/pptx-transform/`.

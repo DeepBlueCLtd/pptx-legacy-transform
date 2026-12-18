@@ -511,6 +511,41 @@ class PackageReleaseTests(unittest.TestCase):
             "the marker-absence rule hides search on the instructor's own "
             "landing page; hide only where the student is positively flagged")
 
+    def test_version_stamp_placeholder_ships_unstamped(self):
+        # Committed as "(unreleased)", so a publish from a working tree says so
+        # rather than saying nothing; it rides into every publish because the
+        # template's resources/** is the fileset Oxygen copies.
+        with zipfile.ZipFile(self._build("plain.zip")) as archive:
+            text = archive.read(self.module.VERSION_STAMP).decode("utf-8")
+        self.assertIn("Version:        (unreleased)", text)
+        self.assertTrue(self.module.VERSION_STAMP.startswith(
+            "theme/pptx-transform/resources/"))
+
+    def test_release_stamps_the_version_into_the_archive_only(self):
+        stamp_path = REPO_ROOT / self.module.VERSION_STAMP
+        committed = stamp_path.read_bytes()
+        out = self.tmp / "release.zip"
+        self.module.build_zip(out, timestamp=1700000000, version="1.2.3",
+                              tag="aaac-pipeline-v1.2.3", commit="abc123")
+        with zipfile.ZipFile(out) as archive:
+            text = archive.read(self.module.VERSION_STAMP).decode("utf-8")
+        self.assertIn("Version:        1.2.3", text)
+        self.assertIn("Tag:            aaac-pipeline-v1.2.3", text)
+        self.assertIn("Source commit:  abc123", text)
+        self.assertNotIn("unreleased", text)
+        # The working tree is never written by a release build.
+        self.assertEqual(stamp_path.read_bytes(), committed)
+
+    def test_stamped_rebuild_is_byte_identical(self):
+        # No packaging time in the stamp, so determinism survives the version.
+        outs = []
+        for name in ("a.zip", "b.zip"):
+            out = self.tmp / name
+            self.module.build_zip(out, timestamp=1700000000, version="1.0.0",
+                                  tag="aaac-pipeline-v1.0.0", commit="abc")
+            outs.append(out.read_bytes())
+        self.assertEqual(outs[0], outs[1])
+
     def test_rebuild_is_byte_identical(self):
         first = self._build("first.zip")
         second = self._build("second.zip")
