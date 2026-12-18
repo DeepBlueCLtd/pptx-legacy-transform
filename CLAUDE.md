@@ -34,7 +34,7 @@ npm test             # Jest, asserts on the rendered html/ tree
 # DITA-OT HTML preview of the committed dita/ (dev only; Oxygen is production)
 python scripts/publish_html.py --dita-ot /path/to/dita-ot-4.2.4
 
-# After any theme/ overlay edit: propagate into the template + sample builds
+# After any theme/pptx-transform edit: propagate into the committed builds
 python theme/sync.py
 ```
 
@@ -85,19 +85,24 @@ The **design surface is the real Oxygen output**, not the DITA-OT dev preview:
 the preview carries no stylesheet at all any more (the Operator Console v2 dark
 theme it used to inject is gone — the deliberate choice is to stay close to
 stock Oxygen Responsive WebHelp, so the next Oxygen template upgrade stays
-cheap). Overlay styling therefore targets Oxygen's own chrome, and lives in
-per-concern overlay folders (`theme/gram-nav-bar/`, `theme/gram-fill-width/`,
-`theme/oxygen-hide-search/`, `theme/search-in-header/`,
-`theme/oxygen-dark-mode/`, `theme/oxygen-protection/`,
-`theme/oxygen-student-only/`, `theme/oxygen-chrome-trim/`,
-`theme/oxygen-logo/`, `theme/glc-launch/`,
-`theme/gramframe-oxygen/`), each a `README.md` plus its payload.
-`theme/pptx-transform/` is the **wired template** carrying a byte-identical copy
-of every payload; `tests/test_package_release.py` enforces that.
+cheap). Customisations therefore target Oxygen's own chrome, and live
+**only** in `theme/pptx-transform/`, the publishing template both scenarios
+use: edit its `resources/`, `xslt/`, `page-templates-fragments/` and `.opt`
+in place. Each concern's rationale and Oxygen lessons are in
+`theme/pptx-transform/docs/<concern>.md` (gramframe-oxygen, gram-fill-width,
+gram-nav-bar, search-in-header, oxygen-hide-search, oxygen-dark-mode,
+oxygen-protection, oxygen-student-only, oxygen-chrome-trim, oxygen-logo,
+glc-launch); Oxygen never deploys `docs/`. The `.glc` handler's per-PC
+install files are `theme/glc-client/`, outside the template because they go
+on student PCs, not into a build. There used to be a per-concern overlay
+folder beside the template for each of these, copied in by `sync.py`; issue
+#195 removed them once no target was found publishing with any other
+template (Fi3ldMan's Pubs 5/9/10 have their own copy in that repo). Do not
+reintroduce them.
 
 `theme/sync.py` (dev-host only; the packager skips `theme/*.py`) is the loop —
-run it with no arguments after any change. It copies overlay payloads into the
-template and on into the deployed `oxygen-webhelp/template/` of each committed
+run it with no arguments after any change. It copies the template's files into
+the deployed `oxygen-webhelp/template/` of each committed
 build under `published/` (every publication) and `demo/oxygen-sample/published/`
 (the sample), so a CSS/JS edit is live on a hard
 refresh with **no republish**; and it normalises the per-publish `buildId` and
@@ -112,8 +117,8 @@ shared by both renderers, the page chrome is not.
 
 ### The Oxygen publishing template (issues #175, #178)
 
-Two of the overlays above carry XSLT rather than only CSS, and they share one
-mechanism. (`theme/sync.py` propagates their payloads like any other; the
+Two of the concerns above carry XSLT rather than only CSS, and they share one
+mechanism. (`theme/sync.py` propagates their files like any other; the
 `.opt` wiring below is the part it cannot do for you.)
 
 Two things are decided at **build time**, not inferred from page content:
@@ -200,18 +205,18 @@ GramFrame (`DeepBlueCLtd/GramFrame`) is the gram viewer. Its bundle is
 release zip has to be deterministic and the bundle has to be one the test
 suite has run against. The tag is recorded in each copy's `VERSION`, and
 every copy must be byte-identical (`tests/test_package_release.py`):
-`theme/gramframe-oxygen/resources/` (master), `scripts/vendor/gramframe/`,
-`presentation/assets/embeds/`, then `theme/pptx-transform/resources/` and the
+`theme/pptx-transform/resources/` (master), `scripts/vendor/gramframe/`,
+`presentation/assets/embeds/`, then the
 committed Oxygen builds under `published/` and `demo/oxygen-sample/published/`
 via `theme/sync.py`.
-Full detail: `theme/gramframe-oxygen/README.md` — "Bumping GramFrame".
+Full detail: `theme/pptx-transform/docs/gramframe-oxygen.md` — "Bumping GramFrame".
 
 **Do not edit the bundle or `VERSION` by hand.** The bump is always:
 
 ```bash
 python .github/scripts/update_gramframe.py --check   # exit 1 = stale
 python .github/scripts/update_gramframe.py           # fetch zip, write every vendored copy + VERSION
-python theme/sync.py                                 # -> template + committed sample builds
+python theme/sync.py                                 # -> committed Oxygen builds
 python -m unittest discover tests/
 ```
 
@@ -239,8 +244,8 @@ does `--check` print "could not reach …" and exit 0. Treat that as *unknown*,
 not *current*. The lookup logic is covered by `tests/test_update_gramframe.py`.
 
 **Review the bump; a passing suite isn't enough.** The suite treats the
-bundle as opaque, but the theme overlays override GramFrame's own DOM:
-`theme/gram-fill-width/` overrides the inline sizes on
+bundle as opaque, but the template overrides GramFrame's own DOM:
+`resources/gram-fill-width.css` overrides the inline sizes on
 `.gram-frame-container` / `svg.gram-frame-svg`, and
 `tests/test_theme_gram_fill_width.py` hard-codes the bundle's z-index
 ceiling. Before merging, diff the upstream source between the old and new
@@ -268,7 +273,7 @@ visual change.
 
 - **`tests/` (unittest)** — release packaging and the template's cross-file
   wiring (`test_package_release.py`, the guard between an edit and a manual
-  Oxygen run), theme overlays, GramFrame/release scripts, and
+  Oxygen run), the template's CSS contracts, GramFrame/release scripts, and
   `publish_html.py`'s DITA-OT contract (mocked at `subprocess`), including
   that every topicref in the committed `dita/` resolves.
 - **`tests/web/` (Jest)** — developer-time only; asserts on the *rendered*

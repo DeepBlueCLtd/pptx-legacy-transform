@@ -3,7 +3,8 @@
 
 The archive carries what the air-gapped target needs to publish its DITA in
 Oxygen, and nothing else: ``theme/`` (the ``pptx-transform`` publishing
-template and the per-concern overlay folders it is assembled from),
+template, its per-concern design notes under ``docs/``, and ``glc-client/``,
+the .glc handler's per-PC install files),
 ``static/`` (the common Welcome / Security pages) and ``README.md``. The
 operator extracts it over ``ROOT\\`` on the target.
 
@@ -67,19 +68,19 @@ def collect_entries():
                 entries.append((path, path.relative_to(REPO_ROOT).as_posix()))
     else:
         print("WARNING: static/ missing; archive carries no common pages", file=sys.stderr)
-    # theme/ carries the Oxygen overlay(s) the operator installs into the
-    # production publisher (e.g. the GramFrame plugin bundle + head fragment).
+    # theme/ carries the Oxygen publishing template the operator publishes
+    # with (GramFrame bundle, dark mode, marking, ...) and the .glc handler.
     # Unlike scripts/vendor/ (dev/CI-only), these must reach the air-gapped box.
     theme_root = REPO_ROOT / "theme"
     if theme_root.is_dir():
         for path in theme_root.rglob("*"):
             # theme/*.py is dev-host tooling for the design loop (sync.py),
-            # not an overlay the operator installs.
+            # not something the operator installs.
             if path.is_file() and not (path.parent == theme_root
                                        and path.suffix == ".py"):
                 entries.append((path, path.relative_to(REPO_ROOT).as_posix()))
     else:
-        print("WARNING: theme/ missing; archive carries no Oxygen overlays", file=sys.stderr)
+        print("WARNING: theme/ missing; archive carries no Oxygen template", file=sys.stderr)
     return sorted(entries, key=lambda entry: entry[1])
 
 
@@ -97,7 +98,7 @@ def stamp_text(version, tag, commit):
         "  oxygen-webhelp/template/resources/template-version.txt\n"
         "so the release a publication was built with can be read off the\n"
         "published output itself. The same version names the whole release\n"
-        "(template, overlays and static pages) it came in.\n"
+        "(template, .glc handler and static pages) it came in.\n"
         "\n"
         "Record the version above in the transfer record. See README.md,\n"
         "\"Getting template updates onto the target\".\n"

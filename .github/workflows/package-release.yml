@@ -1,8 +1,8 @@
 name: Package release
 
 # Publishes the air-gap transfer artifact: a deterministic zip of the
-# deliverable files (theme/ - the Oxygen publishing template and its
-# overlays - static/ and README.md) shaped to extract straight over ROOT\ on
+# deliverable files (theme/ - the Oxygen publishing template and the .glc
+# handler's per-PC files - static/ and README.md) shaped to extract straight over ROOT\ on
 # the target, plus a .sha256 to verify after the removable-media hop.
 # No Python ships: the generation pipeline was retired (tag generator-final).
 # See README.md — "Getting template updates onto the target".
@@ -45,7 +45,7 @@ jobs:
       # must not carry a pin that is already behind (issue #181). A stale pin
       # fails the release; the step never updates anything itself, because the
       # bump has to be a reviewed, tested commit (see the script header and
-      # theme/gramframe-oxygen/README.md). The API is tried first, then the
+      # theme/pptx-transform/docs/gramframe-oxygen.md). The API is tried first, then the
       # /releases/latest/download redirect; only when both are unreachable
       # does the step pass without a verdict.
       - name: Refuse to ship a stale GramFrame

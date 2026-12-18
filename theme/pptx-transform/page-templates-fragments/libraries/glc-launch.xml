@@ -4,7 +4,7 @@
 
     glc-launch.js rewrites each WAV gram's .glc link into a glc: URL carrying
     the file's full Windows path, and adds a "Copy path" fallback beside it.
-    See theme/glc-launch/README.md.
+    See theme/pptx-transform/docs/glc-launch.md.
 
     Bind this fragment to "webhelp.fragment.after.topic.content" - directly
     after the topic body on TOPIC pages. The links it rewrites are inside that

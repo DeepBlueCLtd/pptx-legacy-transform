@@ -32,7 +32,7 @@
                  links, on a page whose whole point is a wide spectrogram. That
                  list is a derived, audience-blind duplicate of the
                  <p outputclass="gram-nav"> the generator already emits (which
-                 theme/gram-nav-bar/ puts in the toolbar instead), so it is
+                 gram-nav.js puts in the toolbar instead), so it is
                  retired rather than relocated. Turning it off is also what
                  frees the width: with neither TOC generated, Oxygen's own
                  topicComponentsExpander.xsl (mode fix-content-width) hands
@@ -45,7 +45,7 @@
                  value against this template folder. A scenario may override
                  it with an absolute path to swap the logo per export without
                  re-transferring the template. The shipped image is a
-                 placeholder. See theme/oxygen-logo/README.md. -->
+                 placeholder. See theme/pptx-transform/docs/oxygen-logo.md. -->
             <parameter name="webhelp.logo.image"
                        value="resources/images/corporate-logo.png" type="filePath"/>
             <!-- Stock default "yes" for both. No print button in the topic
@@ -53,7 +53,7 @@
                  footer (#200) - the protective-marking footer is a separate
                  fragment and is unaffected. resources/chrome-trim.css hides
                  both again as a fallback should a scenario turn either back
-                 on. See theme/oxygen-chrome-trim/README.md. -->
+                 on. See theme/pptx-transform/docs/oxygen-chrome-trim.md. -->
             <parameter name="webhelp.show.print.link" value="no"/>
             <parameter name="webhelp.footer.include" value="no"/>
             <parameter name="args.figurelink.style" value="TITLE"/>
@@ -151,7 +151,7 @@
              viewer and no-ops on pages with none. The wrapper element must be
              html-fragments (a bare <fragments>, or a <fragment> directly under
              <webhelp>, fails the publish with "Build failed with an exception:
-             null"). See theme/gramframe-oxygen/README.md. -->
+             null"). See theme/pptx-transform/docs/gramframe-oxygen.md. -->
         <html-fragments>
             <fragment file="page-templates-fragments/libraries/gramframe.xml"
                       placeholder="webhelp.fragment.head.topic.page"/>
@@ -160,7 +160,7 @@
                  ...head.topic.page: it must reach every page type (welcome,
                  search results, index terms), not just topics. Oxygen binds one
                  fragment per placeholder, so these two cannot share one.
-                 See theme/oxygen-dark-mode/README.md. -->
+                 See theme/pptx-transform/docs/oxygen-dark-mode.md. -->
             <fragment file="page-templates-fragments/libraries/dark-mode.xml"
                       placeholder="webhelp.fragment.head"/>
             <!-- The three body-level placeholders below carry no markup of
@@ -184,7 +184,7 @@
                  parsed, and running there moves them before the first paint, so
                  the links never flash at the foot of the article. Gram pages
                  are the only pages that carry the paragraph, so topic-page
-                 scope loses nothing. See theme/gram-nav-bar/README.md. -->
+                 scope loses nothing. See theme/pptx-transform/docs/gram-nav-bar.md. -->
             <fragment file="page-templates-fragments/libraries/gram-nav.xml"
                       placeholder="webhelp.fragment.after.body.topic.page"/>
             <!-- Lifts the search box out of its full-width band and into the
@@ -195,7 +195,7 @@
                  types that have a search box. NOTE webhelp.fragment.header and
                  .footer are not free alternatives — they are how Oxygen pulls
                  in header.xml and footer.xml. See
-                 theme/search-in-header/README.md. -->
+                 theme/pptx-transform/docs/search-in-header.md. -->
             <fragment file="page-templates-fragments/libraries/search-in-header.xml"
                       placeholder="webhelp.fragment.after.search.input"/>
             <!-- Turns each WAV gram's .glc link into a glc: URL carrying the
@@ -203,7 +203,7 @@
                  replay tool opens the .glc where it is published (#199).
                  Directly after the topic body: the links are parsed by then,
                  and the placeholder is otherwise unclaimed. See
-                 theme/glc-launch/README.md. -->
+                 theme/pptx-transform/docs/glc-launch.md. -->
             <fragment file="page-templates-fragments/libraries/glc-launch.xml"
                       placeholder="webhelp.fragment.after.topic.content"/>
         </html-fragments>
