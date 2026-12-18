@@ -4,14 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - 'source/**'
-      - 'static/**'
-      - 'scripts/extract_to_csv.py'
-      - 'scripts/deduplicate_csv.py'
-      - 'scripts/generate_dita.py'
+      - 'dita/**'
       - 'scripts/publish_html.py'
       - 'scripts/vendor/**'
-      - 'requirements.txt'
       - '.github/workflows/regenerate-html.yml'
       # The committed Oxygen builds are copied to gh-pages verbatim (see the
       # "Sync the Oxygen builds" step). Nothing here rebuilds them - the
@@ -47,9 +42,6 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Python dependencies
-        run: pip install -r main-checkout/requirements.txt
-
       - name: Set up Java (for DITA-OT)
         uses: actions/setup-java@v4
         with:
@@ -72,31 +64,6 @@ jobs:
           unzip -q dita-ot.zip
           rm dita-ot.zip
           chmod +x "dita-ot-${DITA_OT_VERSION}/bin/dita"
-
-      # source.csv was dropped from VCS (it is a pipeline intermediate);
-      # regenerate it from the committed mock corpus instead.
-      - name: Extract CSV from the mock corpus
-        working-directory: main-checkout
-        run: |
-          python scripts/extract_to_csv.py \
-            --input-root source/ \
-            --out source.csv
-
-      - name: Renumber within-week gram collisions
-        working-directory: main-checkout
-        run: |
-          python scripts/deduplicate_csv.py \
-            --csv source.csv \
-            --image-root source/ \
-            --out source.dedup.csv
-
-      - name: Generate DITA
-        working-directory: main-checkout
-        run: |
-          python scripts/generate_dita.py \
-            --csv source.dedup.csv \
-            --out dita/ \
-            --image-root source/
 
       - name: Publish DITA tree to HTML
         working-directory: main-checkout

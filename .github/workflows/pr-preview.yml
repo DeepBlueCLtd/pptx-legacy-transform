@@ -40,10 +40,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
-
-      - name: Install Python dependencies
-        run: pip install -r requirements.txt
 
       - name: Set up Java (for DITA-OT)
         uses: actions/setup-java@v4
@@ -68,22 +64,9 @@ jobs:
           rm dita-ot.zip
           chmod +x "dita-ot-${DITA_OT_VERSION}/bin/dita"
 
-      # source.csv is a pipeline intermediate, not committed; regenerate it
-      # from the committed mock corpus (same path the web/regenerate jobs use).
-      - name: Build html/ from the mock corpus
+      - name: Render html/ from the committed dita/
         run: |
           set -euo pipefail
-          # Demon demo (issue #151): regenerate the demon.glc markers from the
-          # committed incoming fixture rather than committing tool output into
-          # source/. ingest --apply copies the demon images into their source
-          # gram folders and writes demon.glc / demon-2.glc, so the preview
-          # exercises the real prep flow and the markers are provably
-          # reproducible. Idempotent; only mutates the ephemeral CI checkout.
-          python scripts/ingest_gram_images.py \
-            --incoming-root demo/demon-incoming --source-root source/ --apply
-          python scripts/extract_to_csv.py --input-root source/ --out source.csv
-          python scripts/deduplicate_csv.py --csv source.csv --image-root source/ --out source.dedup.csv
-          python scripts/generate_dita.py --csv source.dedup.csv --out dita/ --image-root source/
           export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           python scripts/publish_html.py --dita-ot "dita-ot-${DITA_OT_VERSION}"
 
@@ -142,7 +125,7 @@ jobs:
           marker="<!-- pr-preview -->"
           body=$(printf '%s\n' \
             "$marker" \
-            "📄 **DITA-OT preview** — full corpus, rebuilt from \`source/\` on every push:" \
+            "📄 **DITA-OT preview** — full corpus, rendered from the committed \`dita/\` on every push:" \
             "" \
             "- **Landing page:** ${url}" \
             "- Instructor edition: ${url}instructor/" \

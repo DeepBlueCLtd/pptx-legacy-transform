@@ -1,7 +1,7 @@
 # Hide student-only content in the instructor edition (issue #198)
 
 Every gram page carries a **7 Questions** section and a matching "7 Questions"
-jump link, both tagged `audience="student-only"` by `generate_dita.py`.
+jump link, both tagged `audience="student-only"`.
 `instructor.ditaval` strips them, and the instructor scenario now sets it as
 `args.filter` (README, "Create the instructor scenario"). This CSS is the
 **fallback** for a scenario published with no DITAVAL at all: an unfiltered

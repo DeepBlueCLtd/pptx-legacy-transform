@@ -51,7 +51,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
 
       # Exit 0 = current (or the API was unreachable, which is not evidence
       # of staleness); exit 1 = a newer formal release exists.
@@ -66,10 +65,6 @@ jobs:
             echo "stale=true" >> "${GITHUB_OUTPUT}"
           fi
           echo "previous=$(head -n1 theme/gramframe-oxygen/resources/VERSION)" >> "${GITHUB_OUTPUT}"
-
-      - name: Install Python dependencies
-        if: steps.check.outputs.stale == 'true'
-        run: pip install -r requirements.txt
 
       # The documented three-step bump, verbatim from
       # theme/gramframe-oxygen/README.md — "Bumping GramFrame".

@@ -2,11 +2,11 @@
 
 A **small, committed DITA publication** for iterating on the OxygenXML
 Responsive WebHelp template and the `theme/` overlays without republishing the
-whole corpus.
+whole of `dita/`.
 
 Publishing is a manual step on a technical author's machine, so the iteration
-loop is gated by how long Oxygen takes to render. The full corpus (10 decks,
-~350 grams) is far too slow to tune a stylesheet against. This sample is nine
+loop is gated by how long Oxygen takes to render. The full `dita/` tree is far
+too slow to tune a stylesheet against. This sample is nine
 gram pages that still exercise **everything** the real publications do:
 
 - the `main` week IA — two week chapter sub-documents, each a top-level ditamap
@@ -23,19 +23,12 @@ gram pages that still exercise **everything** the real publications do:
 
 | Path | Role |
 |---|---|
-| `sample.csv` | **The source of truth.** A real pipeline artefact: `extract_to_csv.py` output over `source/`, trimmed to nine grams and carried through `deduplicate_csv.py --no-dedupe --main-numbering per-week`. |
-| `regenerate.py` | Dev-host runner — rebuilds `dita/` from `sample.csv`. Not one of the air-gapped target wrappers at the repo root, so it never ships in the release zip. |
-| `dita/` | **Generated, and committed.** The tree you open in Oxygen. |
+| `dita/` | **Committed DITA.** The tree you open in Oxygen; edit it by hand like `dita/` at the repo root. |
 | `published/` | **The committed Oxygen build** — both editions, written straight here by the `.xpr` scenarios. The design loop edits against this tree. |
 
-`dita/` is the one deliberate exception to "the `dita/` tree is not committed":
-committing it is what lets the author open Oxygen and publish with no Python
-step. `tests/test_oxygen_sample.py` regenerates it into a temp dir and
-byte-compares, so it can never silently drift from the generator.
-
-The binary assets under `dita/` are the copies `generate_dita.py` makes beside
-each topic (~5.5 MB). The "no committed fixture over 50 KB" convention in
-`tests/__init__.py` scopes `tests/fixtures/`, not this folder.
+`dita/` was produced by the now-retired generator from a trimmed sample CSV
+(`sample.csv`, with its `regenerate.py`), both preserved at the `generator-final`
+tag. Nothing regenerates it any more: it is maintained like any other DITA.
 
 ## The roster
 
@@ -52,58 +45,27 @@ per week, so the source gram number and the published one differ.
 | `main` / Week 2 | Week 2 Gram 14 | `week-2/gram-03` | shortest page |
 | `progress-test-1` | Grams 1, 10, 11 | `gram-01`, `gram-10`, `gram-11` | the flat nav shape; native numbering (only `main` is renumbered) |
 
-**The stretch page is partly synthetic.** No gram anywhere in `source/` has five
-lofars (the mock corpus tops out at four) and no `demon.glc` marker is committed,
-so `sample.csv` carries three hand-written rows for Week 1 Gram 2:
-
-- a fifth `glc` row (`sequence=5`) borrowing `Gram 13/Lofar 3 ABC.png` — its
-  slugified name, `lofar-3-abc.png`, is distinct from the four already in that
-  folder, so nothing is silently overwritten;
-- two `demon` rows pointing at the committed [`demon-incoming`](../demon-incoming/)
-  fixture images — exactly the pair `ingest_gram_images.py` would have installed,
-  with `time_end=232` (the image's pixel height) and the fixed `bandwidth=40` /
-  `bandcentre=20`.
-
-The five lofars deliberately carry different `bandwidth`/`bandcentre` values, so
-the GramFrame axis rendering varies down the page.
-
-## Regenerating
-
-From the repo root:
-
-```bash
-python demo/oxygen-sample/regenerate.py
-```
-
-or, equivalently:
-
-```bash
-python scripts/generate_dita.py \
-    --csv demo/oxygen-sample/sample.csv --out demo/oxygen-sample/dita \
-    --image-root . --static-root static --seven-questions 7_questions.png
-```
-
-`--image-root` is **the repo root**, not `source/`: every asset cell in
-`sample.csv` is a repo-root-relative path, which is what lets the demon rows
-reference `demo/demon-incoming/…` alongside the `source/…` spectrograms. Nothing
-is duplicated into this folder — the assets already in the repo are the input,
-and `generate_dita.py` copies them beside each topic.
-
-The loop is: **edit `sample.csv` → regenerate → commit both.** Then re-publish in
-Oxygen and commit `published/`.
+**The stretch page is partly synthetic.** No gram in the corpus has five
+lofars, so its fifth lofar borrows Week 1 Gram 13's `Lofar 3` image (as
+`lofar-3-abc.png`), and its two demons were hand-written rows at the fixed
+0 – 40 Hz band. The five lofars deliberately carry different
+`bandwidth`/`bandcentre` values, so the GramFrame axis rendering varies down
+the page.
 
 ## Publishing in Oxygen
 
-Duplicate the two existing `webhelp-responsive` scenarios in
-`pptx-transform.xpr` through Oxygen's UI (hand-editing the `.xpr` XML is fiddly)
-and point the copies at this tree:
+The two `webhelp-responsive` scenarios in `pptx-transform.xpr` are already
+associated with this tree's ditamaps:
 
 | Setting | Instructor edition | Student edition |
 |---|---|---|
 | Input | `demo/oxygen-sample/dita/main/main.ditamap` | same |
-| DITAVAL | `demo/oxygen-sample/dita/instructor.ditaval` | `demo/oxygen-sample/dita/trainee.ditaval` |
-| Output | `${pd}/demo/oxygen-sample/published/instructor` | `${pd}/demo/oxygen-sample/published/student` |
+| DITAVAL | `${cfd}/../instructor.ditaval` | `${cfd}/../trainee.ditaval` |
+| Output | `${pd}/demo/oxygen-sample/published/instructor/${cfn}` | `${pd}/demo/oxygen-sample/published/student/${cfn}` |
 | Temp | under `temp/` (already git-ignored) | under `temp/` |
+
+The DITAVAL path is relative to the ditamap's folder (`${cfd}`), so the same
+scenario finds the right profile for this tree and for `dita/`.
 
 The scenarios publish **straight into the committed tree**. Afterwards run:
 
@@ -111,11 +73,9 @@ The scenarios publish **straight into the committed tree**. Afterwards run:
 python theme/sync.py          # normalises the fresh publish's stamps
 ```
 
-Those same two scenarios are also associated with the full-corpus maps under
-`dita/`. The full set is only ever published on the target network, so that is
-not a conflict — but if you do publish a corpus map here to look at something,
-it lands in `published/` too. Discard it (`git checkout` / `git clean`) before
-committing.
+Those same two scenarios are also associated with the full maps under `dita/`.
+If you publish one of those here to look at something, it lands in `published/`
+too. Discard it (`git checkout` / `git clean`) before committing.
 
 For a CSS or JS change there is no republish at all — `python theme/sync.py`
 pushes the overlay into `published/*/oxygen-webhelp/template/` and a hard

@@ -1,539 +1,84 @@
 # pptx-legacy-transform
 
-A defensive five-stage pipeline that migrates legacy AAAC PowerPoint
-instructor presentations into DITA XML publications matching the
-existing pub-9/pub-10 structure. The pipeline is built to remain
-debuggable on an air-gapped network without internet or AI
-assistance: tiny scripts, a minimal and individually justified set of
-dependencies, dual-output logging, and a `unittest`-based test suite.
+Publishing for the AAAC acoustic-training course: a committed DITA tree of
+instructor and student editions (`dita/`), and the Oxygen Responsive WebHelp
+template that renders it (`theme/pptx-transform/`). The publishing setup is
+built to stay maintainable on an **air-gapped Windows network with no
+internet and no AI assistance**: Oxygen is the production publisher, the
+template is parameterised so that per-export settings are local scenario
+edits, and the only code is small, stdlib-only dev-host tooling.
 
 ## Project context
 
-Roughly 15 instructor PowerPoint decks containing ~1,000 acoustic
-training "grams" must become DITA topics that the modern publishing
-toolchain (Oxygen) renders in both an instructor profile and a
-trainee profile. Each gram has a title with vessel name, a hyperlinked
-analysis sheet, and one or more `Lofar`-labelled hyperlinks that
-**always** point to a `.glc` configuration file. The `.glc` in turn
-references a sibling asset: usually a `.png` / `.jpg` / `.gif` (~82%,
-pre-rendered spectrogram), occasionally a `.wav` (~18%, raw audio
-rendered live by the on-PC GLC viewer). The generator dispatches on
-the inner asset extension: image assets are embedded inline, audio
-assets are surfaced as a link to the `.glc` (with both `.glc` and
-`.wav` copied next to the topic so the viewer can resolve the audio —
-the copied `.glc` is repointed at the slugified sibling, and the topic
-names the `.wav` in an invisible `<data>` element so the publisher
-carries it into the rendered output too).
-The pipeline extracts everything into an intermediate CSV, lets the
-technical author triage warnings in Excel, then emits the deterministic
-DITA tree.
+The DITA was produced from ~15 legacy AAAC PowerPoint instructor decks
+(~1,000 acoustic "grams") by a five-stage PPTX → CSV → DITA pipeline. That
+migration is done, and **the generator is retired**: the project now works on
+the DITA itself and on publishing it. The pipeline, its tests, its REPL
+wrappers and the `source/` PPTX corpus it read are preserved at the git tag
+**`generator-final`** (`git checkout generator-final`), together with the
+specs under `specs/` that describe it.
 
-See [`specs/001-pptx-dita-migration/spec.md`](specs/001-pptx-dita-migration/spec.md)
-for the source specification and
-[`specs/001-pptx-dita-migration/plan.md`](specs/001-pptx-dita-migration/plan.md)
-for the implementation plan.
+What the DITA looks like is still the generator's design, and still matters
+when editing it by hand:
 
-## Prerequisites
-
-- Python 3.9 or later (CPython, standard interpreter; the air-gapped
-  target runs WinPython 3.9.4.0)
-- The `python-pptx` and `lxml` packages (`pip install python-pptx lxml`)
-
-### Air-gapped install
-
-`python-pptx` is the runtime baseline dependency — kept deliberately
-minimal, though not capped at one (see the constitution, Principle I:
-each dependency is weighed against air-gap transfer effort and fragility,
-and prep-time/optional tools like the LibreOffice renderer and the
-optional Pillow trim live off the runtime path). To install on a host
-with no internet access, build a wheelhouse on a development VM that does
-have internet access, then copy it across.
-
-On the development VM (pinning to the target's interpreter and OS so
-the wheelhouse is self-contained):
-
-```bash
-pip download python-pptx lxml \
-    --python-version 39 --platform win_amd64 \
-    --only-binary=:all: -d wheels/
-```
-
-On the air-gapped host:
-
-```bash
-pip install --no-index --find-links wheels/ python-pptx lxml
-```
-
-`requirements.txt` pins the version with `~=` compatibility so wheelhouse
-rebuilds remain predictable.
-
-### Renderer prerequisites (analysis sheets)
-
-Feature 007 adds a **prep-time** stage, `snapshot_analysis_docs.py`,
-that renders each Word analysis sheet (`*analysis*.doc` / `.docx`) to a
-same-stem `.png` sibling so the generator embeds the analysis table
-**inline** instead of leaving a click-to-open link that launches MS Word
-mid-lesson. Like DITA-OT, the renderer is an **external tool, not bundled
-and not a Python runtime dependency**, and is only needed when a Word
-analysis sheet has no rendered `.png` yet.
-
-- **LibreOffice headless (`soffice`)** is the default renderer. On a
-  development VM with internet, install LibreOffice normally; for the
-  air-gapped PC, download the LibreOffice installer on a connected host
-  and transfer it across the air-gap (the same posture as DITA-OT). The
-  snapshotter invokes `soffice --headless --convert-to png …` once per
-  un-rendered sheet.
-- Override the command with `--renderer-cmd` to point at a specific
-  `soffice` path or an equivalent converter (e.g. MS Word COM automation
-  on a Windows site). Quote a path that contains spaces, e.g.
-  `--renderer-cmd "C:\Program Files\LibreOffice\program\soffice.exe"`.
-- A few corpus sheets don't follow the `*analysis*` naming convention
-  (e.g. `X-aaa.doc`, `V III .doc`) and are therefore skipped by the name
-  rule — the extractor then flags their gram rows `analysis image not
-  rendered`. Opt them in with repeatable `--extra-name` tokens, matched
-  exactly like the built-in `analysis` token (case-insensitive substring
-  of the filename stem). The token list is per-corpus configuration, so
-  it lives in the **parent calling script**, never in the canonical
-  script: `run_pipeline.bat` forwards `%SNAPSHOT_EXTRA_ARGS%`
-  (`set SNAPSHOT_EXTRA_ARGS=--extra-name "X-aaa" --extra-name "V III"`),
-  and the committed `snapshot.py` wrapper appends the
-  `EXTRA_ANALYSIS_NAMES` list from its Config block to `sys.argv`:
-
-  ```python
-  EXTRA_ANALYSIS_NAMES = ["X-aaa", "V III"]   # sheets named without "analysis"
-  for name in EXTRA_ANALYSIS_NAMES:
-      sys.argv += ["--extra-name", name]
-  ```
-- A **misspelling** of the token itself (e.g. `analaysis.doc` — note the
-  stray `a`, so `analysis` is not a substring) is recognised out of the
-  box via the built-in `ANALYSIS_NAME_MISSPELLINGS` list, no `--extra-name`
-  needed. `generate_dita.py` corrects the same misspellings when it names
-  the emitted asset, so the copied PNG and its DITA href read `analysis…`
-  even though the source file keeps its misspelled on-disk name.
-- **Pillow is an *optional* prep-time wheel** used only to trim page
-  margins and normalise DPI on the rendered PNG (FR-017). It is imported
-  defensively: when Pillow is absent the snapshotter keeps the full-page
-  render and logs an INFO line — it never fails and is never required by
-  the test suite. To use it, add it to the prep-time wheelhouse
-  (`pip download Pillow -d wheels/`); it is **not** installed on the
-  pipeline runtime path.
-
-The rendered PNG is a **committed source asset**: the snapshotter is idempotent
-(it skips any sheet that already has its sibling `.png`), so the renderer
-never runs inside the re-runnable generate/publish loop and re-runs are
-byte-identical. The snapshotter renders the **first page** and **detects
-multi-page sources** — it still produces the page-1 image but logs a
-WARNING (and flags the row) rather than silently truncating; the corpus
-is single-landscape-page, so the warning is a safety net for the
-exception. A render failure or an unavailable renderer is a WARNING that
-defers (the run continues, exit 0) and surfaces in `snapshot.log`, the
-end-of-run summary, and the analysis row's `warnings` column — the image
-then dangles as an intended local `<image>` href, resolved by dropping
-the PNG in and re-running.
-
-The conversion runs in **one direction only**: Word document → PNG. Feature 007
-also used to synthesise a `.docx` around any analysis PNG that had no Word
-sibling (its FR-018), so that "every sheet exists in both forms". Feature 013
-**supersedes that**: the pipeline no longer creates Word documents at all, so
-every `.doc`/`.docx` in a source tree is one an author wrote. The reasoning is
-in [specs/013-analysis-word-originals/spec.md](specs/013-analysis-word-originals/spec.md)
-— in short, the wrapper was only ever created where no editable original
-existed, its content was the same picture the gram page already showed, and
-once the generator started carrying genuine originals into the DITA tree
-(below), a fabricated one made "there is a Word document here" mean nothing.
-
-#### Sweeping the fabricated wrappers
-
-Removing the step does not retract the files earlier runs already wrote. To
-clear them from a source tree:
-
-```bash
-# Report what would be deleted — the default; deletes nothing.
-python scripts/snapshot_analysis_docs.py --content-root source/ --sweep-wrappers
-
-# Delete them, once you have read the list.
-python scripts/snapshot_analysis_docs.py --content-root source/ --sweep-wrappers --apply
-```
-
-Detection is by **content signature** — the exact five-part zip structure and
-drawing name the removed generator wrote — never by filename, timestamp, or
-size. An author's own Word document is never matched, even one whose only
-visible content is a full-page image; a real `.docx` always carries
-styles/settings/docProps parts the fabricated one never had. The sweep is
-idempotent, and its failure mode is leaving a file alone rather than deleting
-something it should not have.
-
-### The analysis sheet's editable Word original
-
-The analysis image on a gram page is a dead end: it is what the reader sees,
-but nobody can amend it. Where the author's Word document still exists,
-`generate_dita.py` copies it into the gram's topic folder as
-`analysis.doc` / `analysis.docx`, beside the `analysis*.png` it produced —
-so an analyst who has to correct a bearing or an identification finds the
-source next to the page, instead of hunting the legacy source tree for it.
-
-The copied document is deliberately **unreferenced**: no link, no button, no
-mention in the topic XML. The published HTML is byte-identical to what it was
-before the feature, and because DITA-OT does not carry unreferenced files into
-its output, the Word original lives in `dita/` only — which is where analysts
-work. A gram whose sheet only ever existed as an image gets no Word file, and
-that is a normal outcome, not a warning; `extract_to_csv.py`'s end-of-run
-summary reports how many grams are in that position:
-
-```text
-Extraction summary: … analysis_sheets=375 without_word_original=202
-```
-
-### Relinking `.wav` grams to pre-rendered images
-
-Some legacy grams are *live-render*: their `.glc` config points at a `.wav`
-that the on-PC GLC viewer renders on demand, so the generator surfaces them as
-a click-to-open link rather than an inline spectrogram. A **prep-time** stage,
-`relink_glc_to_image.py` (wrapper `relink.py`), migrates these to embedded
-images. The author exports a replacement image for each gram and **copies it
-into the same folder** as the existing `.glc`/`.wav` pair, naming it
-`Image <N>-…` (e.g. `Image 1-45 - 99 Hz.jpg`); the script then rewrites every
-`.glc` that still points at a `.wav` to reference the matching image. That one
-edit is the whole conversion — the generator dispatches purely on the `.glc`'s
-inner asset extension, so a `.jpg` target embeds inline where the `.wav` linked
-out.
-
-The image is matched to its `.wav` by filename, using whichever of two observed
-conventions the wav's own name implies:
-
-- **Numbered wav** — a wav named `WAV <n>` matches the candidate image whose
-  number equals `n` (`WAV 1.wav` → `Image 1-0-110 Hz.jpg`).
-- **Descriptive wav** — otherwise the image whose name *ends with* the wav's
-  name (`45 - 99 Hz.wav` → `Image 1-45 - 99 Hz.jpg`).
-
-Only `Image <N>-…` files are treated as conversion candidates, so pre-existing
-topic images (e.g. `lofar-1-i.png`) are never mistaken for replacements. On a
-unique match the `.glc` is rewritten and the old `.wav` is moved aside to
-`<name>.wav.bak`; a zero or ambiguous match logs a warning and leaves the pair
-untouched (drop the right image in and re-run). A `.glc` that already points at
-an image is skipped, so the stage is idempotent — safe to re-run as you work
-through the corpus folder by folder, verifying each batch with `git diff` since
-the sources are versioned. `--dry-run` previews matches without changing
-anything; activity is logged to `relink.log`.
-
-### Importing author gram images from a parallel delivery
-
-A second, differently-shaped image intake handles the common case where a gram
-has **only** a `.wav`: students only inspect the spectrogram visually, so the
-author opens each `.wav` in the analysis tool, screenshots the displayed gram,
-and saves it in a **parallel *incoming* tree** under the **wav's own name** —
-e.g. `WAV 1.jpg`, `WAVE 3.png`, or `0 - 600 Hz.jpg`. The whole filename stem is
-matched against the wav basename. Since issue #148 measures the gram's time
-period (`time_end`) from the imported image's pixel height rather than from the
-filename, a **duration prefix carries no information** — but the author still
-types one on many screenshots (`9m WAV 1.jpg`, `7m20s_0 - 1000 Hz.jpg`), so a
-leading duration token is **tolerated** as a fallback (below). The **prep-time**
-stage `ingest_gram_images.py` (wrapper `ingest.py`) imports these.
-
-The incoming tree mirrors `source/` but **omits the per-document container
-folder**: `incoming/<doc>/<gram>/<image>` maps to
-`source/<doc>/<container>/<gram>/`, where `<container>` is the *single*
-sub-folder of the source document folder (identified by position, never by
-name). One publication omits the container tier and holds its gram folders
-directly under the document folder; a document folder with a large flat set of
-sub-folders (eight or more) is read as that container-less layout, while an
-in-between count (2–7) is reported as ambiguous and skipped.
-
-Matching **folds three systematic kinds of drift** so the operator never
-hand-fixes them — at every folder level and image-stem-to-wav:
-
-- **case** — an incoming `WAV 2` matches a source `Wav 2.wav`;
-- **hyphen spacing** — an incoming `0 - 1000 Hz` matches a source `0-1000 Hz.wav`
-  *and* vice versa (the author is inconsistent about the spaces flanking the
-  frequency-range dash);
-- **leading duration** — an incoming `9m WAV 1`, `4m10s WAV 2` or
-  `7m20s_0 - 1000 Hz` matches a source `WAV 1.wav`, `WAV 2.wav` or
-  `0 - 1000 Hz.wav`. The token is whole minutes, optionally minutes-plus-
-  seconds, followed by a space or an underscore.
-
-Case and hyphen spacing are folded by a `match_key` (casefold + collapsed
-whitespace + spaces stripped from around hyphens) applied to **both** sides. The
-duration is handled by `candidate_keys` as a **fallback only** — the whole stem
-is tried first and the prefix stripped just for a second attempt, so a source
-wav whose own name begins with a duration still matches whole. The copied image
-takes the wav's name, so the duration is dropped on import. Everything else —
-different tokens, a missing digit — stays exact, so real mistakes are still
-reported for the operator to fix.
-
-The stage runs in two phases:
-
-- **Verify** (default, read-only). Matches incoming document and gram folders,
-  and image stems, against the `.wav` basenames the gram's `.glc` files
-  reference, then writes `ingest_report.txt`: every unmatched folder or image
-  with its nearest-candidate suggestions and a *trends* section that aggregates
-  systematic drifts (e.g. `token-drift 'WAVE' -> 'WAV' x 14`). The operator
-  fixes names in the **incoming** tree by hand and re-runs until it is clean.
-  Nothing on disk changes except the report and `ingest.log`.
-- **Apply** (`--apply`). For each verified match, copies the image beside its
-  `.glc` renamed to the wav's stem in the wav's own casing **and** spacing
-  (`WAV 1.jpg` beside `Wav 1.wav` → `Wav 1.jpg`; `0 - 1000 Hz.jpg` beside
-  `0-1000 Hz.wav` → `0-1000 Hz.jpg`) and rewrites the `.glc`'s `<filename>` to
-  point at it. Nothing else in the `.glc` changes — no `<bitmap_crop_values>` is
-  written, because since issue #148 the time period (`time_end`) is measured
-  from the imported image's **pixel height** (scan lines), not the `.glc`. Any
-  `<update_period>` the `.glc` already carries survives the rewrite untouched,
-  so the scan rate it states still scales that height at extraction (#160).
-
-Ambiguity is never guessed: two images folding onto one wav, an image folding
-onto two distinct wavs, an image with no matching wav, or a `.glc` already
-pointing at an image are each warned, skipped, and counted. Idempotency rides on
-the "already points at an image" skip, so it is safe to re-run as you work
-through the corpus.
-
-**Divergence from `relink.py`:** that stage moves the superseded `.wav` aside
-to `.wav.bak`; `ingest.py` deliberately **leaves the `.wav` in place** — a
-future user may want the audio and cannot be assumed able to rename file
-suffixes. The generator only copies what the `.glc` references, so the retained
-wav never reaches `dita/`.
-
-**Demon images (issue #151).** The same incoming folders may also carry *demon*
-images — an alternately-rendered gram view whose filename carries a `Demon`
-token, either leading (`Demon - 10m2s 0-40Hz.png`, `Demon - 0-40Hz.png`), a
-*numbered* demon (`Demon2- 0 - 40 Hz.jpg` — the digit rides straight after
-`Demon`), or after a duration prefix (`4m10s_Demon - 0 - 40 Hz.jpg`). These are
-**additive**, not `.wav` replacements, so they skip the stem matching. In the default
-verify pass each is listed in a `DEMON IMAGES` report section; `--apply` copies
-the image into the source gram folder (original name kept) and writes a
-`demon.glc` marker cloned from the folder's first hyperlinked `.glc`, with its
-`<filename>` repointed at the image and its band overwritten to the fixed
-**0 – 40 Hz** range. Several demons in one folder get `demon.glc`, `demon-2.glc`,
-… markers. Later, `extract.py` finds each `demon.glc` in the gram's first Lofar
-folder and emits a leading `topic_type="demon"` row (time period = the demon
-image's pixel height × the marker's `update_period`, per issues #148/#160;
-band = 0 – 40 Hz from the marker), which
-the generator renders as the gram's first GramFrame — shown to every audience,
-before the Lofars and after the instructor-only analysis sheet. A
-`demon_stock.png` at the repo root is the sample image for building demon test
-data.
+- **One topic per gram** — `dita/<pub>/…/gram-NN/gram_NN.dita`, with every
+  asset it references copied beside it under a stable name (`analysis.png`,
+  `demon.png`, `lofar-1.png`, …) so every `href` is a bare filename.
+- **Image vs audio grams.** An image-backed Lofar is an inline GramFrame
+  (`Lofar N`, `lofar-stage`). An audio-backed one is a link to its `.glc`
+  (`WAV N`, `wav-stage`), with the `.glc` and `.wav` beside the topic and
+  the `.wav` named in an unfiltered `<data name="companion-audio">` so the
+  publisher carries it out. The two are numbered independently.
+- **Audiences.** Instructor-only content carries `audience="-trainee"`;
+  student-only content (the in-body 7 Questions section) carries
+  `audience="student-only"`. `dita/trainee.ditaval` drives the student
+  edition and `dita/instructor.ditaval` the instructor's; each names both
+  tokens, so neither publish warns about the other.
+- **Self-contained publications.** Each ditamap lives inside its publication
+  folder (`dita/<pub>/<pub>.ditamap`) beside its own copy of the common
+  static pages, so a folder can be opened and published on its own.
 
 ## Folder structure
 
-| Path | Role |
-|---|---|
-| `extract.py` `dedupe.py` `write.py` `publish.py` `introspect.py` `snapshot.py` `relink.py` `ingest.py` | **Thin REPL wrappers** for the air-gapped target — committed templates that set `sys.argv` and `runpy` a canonical script (see [Running on the air-gapped target machine](#running-on-the-air-gapped-target-machine)). Target-specific paths live only in their Config blocks. |
-| `pipeline.py` | **Pipeline orchestrator** (committed template): runs extract → dedupe → write → publish back-to-back in one call, **stopping at the first stage that fails**. `ONLY` in its Config block scopes the whole run to one source folder (a single document); `STAGES` trims which stages run. |
-| `scripts/snapshot_analysis_docs.py` | **Prep-time** stage: render each Word `*analysis*` sheet (`.doc`/`.docx`, plus any `--extra-name` opt-ins) to a same-stem `.png` so the analysis table embeds inline (feature 007). Word → PNG only: the pipeline never creates Word documents (feature 013 supersedes FR-018), and `--sweep-wrappers` retracts the picture-only `.docx` files earlier runs fabricated. External LibreOffice renderer, optional Pillow trim — neither on the runtime path. |
-| `scripts/relink_glc_to_image.py` | **Prep-time** stage: rewrite each `.glc` that still points at a `.wav` to reference the matching author-supplied `Image <N>-…` image in the same folder, moving the old `.wav` aside to `.wav.bak`; idempotent and re-runnable. See [Relinking `.wav` grams to pre-rendered images](#relinking-wav-grams-to-pre-rendered-images). |
-| `scripts/ingest_gram_images.py` | **Prep-time** stage: import author screenshots from a parallel *incoming* tree (`<wav-stem>.<ext>`, optionally with a tolerated `<duration> ` prefix), matching them to wav-backed `.glc` files. Default verify pass reports folder/stem mismatches; `--apply` copies each image beside its `.glc` under the wav's own name and repoints the `.glc` (no `<bottom_crop>` — `time_end` is image-derived, issue #148). Also seeds `demon.glc` markers for any *demon* images in the delivery (issue #151). Leaves the `.wav` in place (diverging from `relink`). See [Importing author gram images from a parallel delivery](#importing-author-gram-images-from-a-parallel-delivery). |
-| `scripts/mock_pptx.py` | Synthetic instructor PPTX generator (Story 4). |
-| `scripts/introspect_pptx.py` | Structural-report producer for an instructor PPTX (Story 3). |
-| `scripts/extract_to_csv.py` | Walk a content tree and emit the intermediate CSV (Story 2). |
-| `scripts/generate_dita.py` | Consume the signed-off CSV and emit DITA topics, copied assets, and ditamaps (Story 1, MVP). |
-| `scripts/deduplicate_csv.py` | **Optional** post-process: redirect duplicate large (>10 MiB) assets to a single master copy via the additive `master_png_path` column (feature 006), and renumber within-week gram-number collisions via the additive `target_gram_id` column (feature 008). |
-| `scripts/rehydrate_dita.py` | **Optional** reverse step: restore a redirected lofar to a self-contained gram using only the generated DITA (feature 006). |
-| `scripts/publish_html.py` | Render the generated DITA tree to HTML5 via DITA-OT for development preview (FR-021). |
-| `scripts/vendor/` | Publish-time assets (`gramframe.bundle.js`) resolved beside `publish_html.py`. |
-| `run_pipeline.bat` | Windows orchestrator: snapshot → extract → manual review → generate (Story 6, feature 007). |
-| `static/` | **Common pages** (`welcome.dita`, `security.dita`) and their image subfolders, copied into every publication and listed first on each ditamap, ahead of the content nav — the top-level **Week** folders for `main`, the **Grams** folder for the progress tests (feature 010). Override with `--static-root`. |
-| `demo/oxygen-sample/` | **Miniature committed publication** for Oxygen template work — `sample.csv` (the source of truth), `regenerate.py`, the committed `dita/` tree, and the committed `published/` WebHelp output the design loop edits against (`theme/sync.py`). See [The sample publication](#the-sample-publication-fast-oxygen-iteration). |
-| `tests/` | Standard-library `unittest` suite (Story 5). |
-| `tests/fixtures/` | Tiny committed fixtures (minimal CSV, minimal/malformed GLC). |
-| `specs/001-pptx-dita-migration/` | Spec, plan, research, contracts, quickstart, checklists, tasks. |
-
-## Quickstart
-
-```bash
-python --version                   # expect 3.9+
-python -c "import pptx; print(pptx.__version__)"
-python -m unittest discover tests/
-
-# Synthetic data path — no real corpus required
-python scripts/mock_pptx.py --out-root mock_corpus/
-python scripts/introspect_pptx.py \
-    --input "mock_corpus/Instructor Week 1 Grams/Instructor Week 1 Grams.pptx" \
-    --out mock_report.txt
-
-# Real or fixture content tree
-python scripts/extract_to_csv.py --input-root path/to/content --out extracted.csv
-# ...review extracted.csv in Excel...
-python scripts/generate_dita.py --csv extracted.csv \
-                                --out dita/ \
-                                --image-root path/to/content
-```
-
-Rebuilding the miniature sample publication used for Oxygen template work:
-
-```bash
-python demo/oxygen-sample/regenerate.py
-```
-
-A more detailed walkthrough lives in
-[`specs/001-pptx-dita-migration/quickstart.md`](specs/001-pptx-dita-migration/quickstart.md).
-
-## Running on the air-gapped target machine
-
-The delivered pipeline runs on an **air-gapped Windows box with WinPython
-3.9.4**. The Start-menu **WinPython interpreter** shortcut opens a Python
-REPL, and you drive the pipeline by `exec()`-ing thin **wrapper scripts**
-that live at the project root. `run_pipeline.bat` is *not* used here — the
-REPL plus wrappers are the interface.
-
-The repository follows the same layout: the wrappers are **committed
-templates** at the repo root. Their Config blocks carry illustrative
-target paths (`C:\dev\AAAC`, `Z:\dita`, …) that the operator tunes once
-per machine; pipeline updates never overwrite the tuned root-level copies
-— the release zip ships the wrapper templates under `wrappers\`, so an
-extract-over-`ROOT\` upgrade lands them in `ROOT\wrappers\`, never on top
-of `ROOT\extract.py` (etc.). See "Getting pipeline updates onto the
-target".
-
-### Cold start — every session
-
-The WinPython shortcut opens the REPL with its working directory set to the
-**interpreter install dir**, not the project. So each session starts by
-changing into the project, then running the stage wrappers in order:
-
-```python
-import os
-os.chdir(r"C:\dev\aaac")         # the project root on the target — raw string!
-os.getcwd()                       # confirm it took
-
-exec(open(r"snapshot.py").read())    # Stage 1 (prep, when Word sheets changed): render analysis sheets -> sibling PNGs
-exec(open(r"relink.py").read())      # prep (when new Image <N>-.. files dropped in): repoint .wav-backed .glc at the image
-exec(open(r"ingest.py").read())      # prep (when an incoming screenshot tree is delivered): verify names, then set APPLY=True to import + relink
-exec(open(r"extract.py").read())     # Stage 3: walk source\ -> extract.csv at ROOT
-#   -> open extract.csv in Excel, resolve warnings, save as UTF-8 CSV
-exec(open(r"dedupe.py").read())      # optional: renumber within-week gram collisions -> extract.dedupe.csv
-exec(open(r"write.py").read())       # Stage 5: generate the DITA tree -> dita\
-exec(open(r"publish.py").read())     # Stage 6: HTML preview -> html\ (Oxygen is the production publisher)
-```
-
-`introspect.py` is the diagnostic wrapper — a structural report for a single
-deck or the whole `source\` tree; reach for it (Stage 2) when a deck
-misbehaves.
-
-To run the four core stages in one shot instead of stage-by-stage, use the
-**orchestrator** `pipeline.py`. It drives extract → dedupe → write → publish
-in order and **fails fast** — if any stage returns a non-zero exit code the
-run stops there and the later stages are skipped. Set `ONLY` in its Config
-block to a source-folder name to scope the whole run to **one document**
-(or `None` for the whole corpus), and trim its `STAGES` tuple to stop early
-(e.g. drop `publish` to skip the slow DITA-OT render):
-
-```python
-exec(open(r"pipeline.py").read())    # extract -> dedupe -> write -> publish, fail-fast
-```
-
-Keep its output paths (`DITA_OUT`, `HTML_OUT`, …) in step with the
-`write.py` / `publish.py` Config blocks.
-
-- Use a **raw string** (`r"..."`) or forward slashes in `os.chdir` so the
-  backslashes aren't read as escape sequences.
-- Do the `os.chdir` **once, by hand** — the wrappers never chdir; their
-  relative inputs/outputs (e.g. `extract.csv`) resolve against the cwd you
-  set, so don't bake the chdir into them.
-- Publishing must target a **mapped drive, not a `\\server\share` UNC path** —
-  see [Publishing to HTML](#publishing-to-html-optional).
-
-### After an edit — REPL ergonomics
-
-The wrappers are built so a VS Code edit lands on the next ↑+Enter without
-restarting the interpreter:
-
-- They re-read the canonical script from disk each call
-  (`runpy.run_path(path, run_name="__main__")`) — no `importlib.reload` dance.
-- They bust cross-script import caches (`sys.modules.pop("extract_to_csv", …)`)
-  so an edit to one canonical module is seen by the others.
-- Canonical scripts exit **REPL-safely**: `if rc and not hasattr(sys, "ps1"):
-  sys.exit(rc)` raises `SystemExit` only when run as a real script, never
-  killing the REPL.
-- To pass a new flag to a canonical script, append to `sys.argv` **in the
-  wrapper** — the canonical scripts under `scripts\` are never edited
-  per-target; the wrapper is the only place that knows target-specific paths
-  and toggles (e.g. `--stub-wav stock.wav`).
-
-### Project layout on the target
-
 ```text
-ROOT\  (e.g. C:\dev\aaac)
-├── extract.py  introspect.py  dedupe.py  write.py  publish.py  snapshot.py  relink.py  ingest.py   ← thin wrappers (committed templates)
-├── pipeline.py          ← orchestrator: extract -> dedupe -> write -> publish, fail-fast (committed template)
-├── stock.wav            ← committed silent stub for generate_dita.py --stub-wav
-├── source\              ← the real PPTX corpus
-├── reports\             ← per-deck introspect reports and scratch output
-├── theme\               ← Oxygen overlays for the production publisher (e.g. the GramFrame plugin)
-└── scripts\
-    ├── pylib\           ← pip install --target lives here (see setup below)
-    ├── vendor\          ← publish assets (GramFrame bundle, theme), resolved beside publish_html.py
-    └── extract_to_csv.py  generate_dita.py  publish_html.py  …   ← canonical, unmodified
+dita/                  committed DITA: one folder per publication + the two DITAVALs
+  main/                  Welcome · Security · Week 1…4 → grams
+  progress-test-1…4/     Welcome · Security · Grams
+  final-assessment-1/
+static/                source of the common pages copied into every publication
+theme/                 Oxygen template (pptx-transform/) and its per-concern overlays
+  sync.py                dev-host design loop (never ships)
+demo/oxygen-sample/    nine-page miniature publication + committed Oxygen builds
+scripts/publish_html.py  DITA-OT HTML preview (dev/CI only)
+pptx-transform.xpr     Oxygen project: the instructor and student scenarios
+tests/                 stdlib unittest suite; tests/web/ is the Jest layer
+.github/               CI, PR previews, gh-pages, release packaging, GramFrame bumps
 ```
 
-`theme\gramframe-oxygen\` is the drop-in overlay (plugin bundle + a `<head>`
-fragment) the operator installs once into the Oxygen WebHelp template so the
-**production** publish renders interactive grams, mirroring what
-`publish_html.py` already does for the dev preview — see that folder's
-`README.md`.
+`static/` is the master copy of the Welcome and Security pages: the
+generator copied it into each publication. Edit a page there **and** in each
+`dita/<pub>/` copy (they are deliberately duplicated, so each publication
+publishes on its own).
 
-Everything below is **already wired** in `theme\pptx-transform\`, this repo's
-own copy of Oxygen's stock WebHelp Responsive *tiles* template: each overlay's
-payload sits inside the template folder and its `.opt` references it. Point the
-transformation scenario's **Templates** tab at `pptx-transform.opt` and publish.
-The per-folder install notes are for putting an overlay into a **different**
-template.
+## Getting template updates onto the target — GitHub releases
 
-| Overlay | What it does | How the template loads it |
-|---|---|---|
-| `theme\gramframe-oxygen\` | loads `gramframe.bundle.js`, upgrading each `gram-config` table into an interactive gram | `<head>` fragment at `webhelp.fragment.head.topic.page` |
-| `theme\gram-fill-width\` | makes the gram **consume the full width its column offers** instead of rendering at the spectrogram's natural size and leaving whitespace either side | `<css>` in `<resources>` |
-| `theme\gram-nav-bar\` | puts the per-gram nav links — the in-page stage jump links, `Lofar N` and `WAV N` in page order (both editions), plus the student-only `7 Questions` and instructor-only Analysis Sheet entries — into the WebHelp toolbar as a horizontal bar, and sticks that toolbar to the top of the viewport | `<css>` in `<resources>`, plus a body fragment at `webhelp.fragment.after.body.topic.page` loading `gram-nav.js` |
-| `theme\oxygen-dark-mode\` | publishes every page in the template's **dark** theme and hides the light/dark picker, so the output matches the dark dev preview and offers the reader no choice | `<head>` fragment at `webhelp.fragment.head` — every page, not just topics |
-| `theme\oxygen-hide-search\` | hides the useless search box in the **student** edition only, recognising that edition from the DITAVAL its scenario already passes | `<css>` in `<resources>`, plus a body fragment at `webhelp.fragment.after.header` and an `xslt/inc/` include on all four page-type extension points |
-| `theme\search-in-header\` | moves the search box **into the header bar** and sizes it as an ordinary header control, instead of a full-width band costing ~120px at the top of every page | `<css>` in `<resources>`, plus a body fragment at `webhelp.fragment.after.search.input` loading `search-in-header.js` |
-| `theme\oxygen-protection\` | puts a **protective marking bar top and bottom of every page**, its text supplied by a scenario parameter rather than baked into the template — so changing the marking is a local edit on the target, not a new package across the air gap | `<css>` in `<resources>`, plus body fragments at `webhelp.fragment.before.body` / `after.body` and an `xslt/inc/` include on all four page-type extension points |
+Every merge to `main` that touches `theme/`, `static/` or this README runs
+the *Package release* workflow, which publishes a GitHub release carrying
+`aaac-pipeline-vX.Y.Z.zip` and a matching `.sha256` file. The zip carries
+`theme\`, `static\` and `README.md` — **no Python, and no DITA**: the
+target's DITA is its own, and a release never touches it. An update is:
 
-Every fragment above occupies a **different** placeholder — Oxygen binds one
-fragment per placeholder, so no two can share one. The three body fragments
-each hold a single *empty* element that the XSLT includes fill in or drop
-according to the scenario; the placeholders they use are the ones that reach
-all four generated page types, which is what keeps the marking off no page.
-
-Because the template carries **copies** rather than references, every payload is
-a drift point. `tests/test_package_release.py` discovers them by filename and
-holds each byte-identical to its overlay, so an overlay edited on its own can't
-silently leave the template stale.
-
-`theme\gram-index-grid.css` is not an overlay at all but a paste-in snippet for
-the end of the template's own `oxygen.css`; see the comment at its head.
-Unlike `scripts\vendor\` (dev/CI-only), `theme\` ships in the release zip.
-
-This is the repository's own layout too — clone-for-clone, minus `pylib\`
-(installed per-target) and the corpus.
-
-Each wrapper prepends `scripts\pylib` (for `python-pptx`) and `scripts\` (so
-the canonical modules can import each other) to `sys.path`, busts the module
-caches, sets `sys.argv`, then `runpy.run_path`s the canonical script.
-
-### Getting pipeline updates onto the target — GitHub releases
-
-Every merge to `main` that touches a deliverable file (canonical
-`scripts/*.py`, the root wrapper templates, `static/`, `theme/`, `stock.wav`,
-`requirements.txt`, this README) runs the *Package release* workflow,
-which publishes a GitHub release carrying `aaac-pipeline-vX.Y.Z.zip`
-and a matching `.sha256` file. The zip mirrors the target layout above —
-the canonical `scripts\` tree, `static\`, `theme\` and `stock.wav` at the
-root, and the wrapper templates under `wrappers\` — so an update is:
-
-1. On a connected host, download both assets from the latest release
-   (far smaller than the full repository zip).
+1. On a connected host, download both assets from the latest release.
 2. After the removable-media transfer, verify on the target:
    `certutil -hashfile aaac-pipeline-….zip SHA256` and compare against the
    `.sha256` file.
-3. Extract over `ROOT\` (e.g. `C:\dev\aaac`), overwriting. Your tuned
-   root-level wrappers, `source\`, and `reports\` are never touched — the
-   archive carries the wrappers under `wrappers\`, not at the root, so the
-   update lands fresh templates in `ROOT\wrappers\` and leaves your tuned
-   `ROOT\extract.py` (etc.) and their Config blocks alone.
-4. **When a wrapper is new or has changed** — most often a brand-new
-   `pipeline.py` — copy it up out of `ROOT\wrappers\` to `ROOT\` and tune
-   its Config block once. `fc ROOT\wrappers\extract.py ROOT\extract.py`
-   shows whether an existing wrapper template gained anything worth
-   merging; the canonical `scripts\` it drives has already updated
-   underneath it either way.
+3. Extract over `ROOT\` (e.g. `C:\dev\aaac`), overwriting. The Oxygen
+   scenarios already point at `ROOT\theme\pptx-transform\pptx-transform.opt`,
+   so the next publish uses the new template.
+
+Releases up to the generator's retirement also carried the pipeline scripts
+and REPL wrappers under `scripts\` and `wrappers\`. They are no longer
+updated; delete them from the target at leisure.
 
 #### Release versions
 
@@ -545,8 +90,8 @@ The number tells the receiving operator whether to act:
 | Digit | How it is chosen | Meaning for the target |
 | --- | --- | --- |
 | Patch | the default | Cosmetic or internal. The target can stay as it is. |
-| Minor | `[minor]` in a commit message or PR title | Worth transferring: new behaviour or changed rendering (a GramFrame upgrade, a template CSS/XSLT change, a new pipeline feature). |
-| Major | `[major]` in a commit message or PR title | Must transfer, and the receiving procedure changed (a new Oxygen base, a renamed or removed payload file, a wrapper whose Config block must be re-tuned). |
+| Minor | `[minor]` in a commit message or PR title | Worth transferring: new behaviour or changed rendering (a GramFrame upgrade, a template CSS/XSLT change, a new overlay). |
+| Major | `[major]` in a commit message or PR title | Must transfer, and the receiving procedure changed (a new Oxygen base, a renamed or removed payload file). |
 
 Every commit since the previous release is scanned for the marker, and
 `[major]` wins over `[minor]`. The decision is
@@ -564,442 +109,34 @@ rather than saying nothing. Record the version in the transfer record.
 The unittest suite gates the publish, so a red `main` never cuts a release.
 If a deliverable change ever slips through without touching one of the
 watched paths, run the workflow by hand (Actions → *Package release* → *Run
-workflow*). The `tests\` tree is deliberately not packaged: the tests pin a
-repo-shaped layout (`sys.path` points at the repo root), so on the air-gapped
-network they run from a full repository copy, not from `ROOT\`.
+workflow*).
 
-### First-time setup — WinPython gotchas
-
-WinPython sits under `Program Files\` (read-only to non-admins) on an
-AppLocker/WDAC-restricted box. Three traps surface before any pipeline code
-runs:
-
-- **User-site install fails silently.** `pip install python-pptx` lands in
-  `%APPDATA%\Python\…`, but WinPython ships `ENABLE_USER_SITE = False`, so
-  `import pptx` then raises `ModuleNotFoundError`. **Install with
-  `pip install --target scripts\pylib python-pptx`** and let the wrappers put
-  that dir on `sys.path`.
-- **Group-policy DLL block.** A user-folder `lxml`/`Pillow` fails with
-  `ImportError: DLL load failed … blocked by group policy` — AppLocker won't
-  load `.pyd` binaries from user-writable folders. **Delete the user-folder
-  copy** and let WinPython's own pre-trusted build take over
-  (`print(etree.__file__)` should point under `Program Files\WinPython\`).
-- **Pillow/NumPy mismatch.** A newer Pillow wheel hits
-  `numpy.typing has no attribute 'NDArray'` against WinPython's older NumPy —
-  same fix: use WinPython's bundled Pillow.
-
-**Rule:** the air-gap wheelhouse should ship **only `python-pptx`**. Source
-every binary dependency (`lxml`, `Pillow`, …) from WinPython's pre-trusted
-installs, not the user-folder install.
-
-## Stage-by-stage guide
-
-1. **Stage 1 — Mock generation** (optional, for testing).
-   `mock_pptx.py` emits a synthetic instructor PPTX with one welcome
-   slide and content slides containing 15 gram placeholders each. Both
-   shape-level and text-run hyperlink mechanisms are exercised. Use this
-   to check the rest of the pipeline before real content is available.
-
-2. **Stage 2 — Introspection.** `introspect_pptx.py` produces a three-section
-   report (summary, per-slide, hyperlink targets) for any PPTX. Run this
-   against a real instructor presentation to confirm structural
-   assumptions before completing the shape-grouping function.
-
-3. **Stage 3 — Extraction.** `extract_to_csv.py` walks the content root,
-   classifies each PPTX as `main` or `progress-test-N`, parses the
-   linked GLC files, and writes one CSV row per resulting DITA topic.
-   The shape-grouping function (`extract_grams_from_slide`) is currently
-   a documented stub; the rest of the infrastructure runs end-to-end.
-
-   The `N` in `progress-test-N` is taken from the **single integer in the
-   deck name** (`Instructor Progress Test 2 Grams` → `progress-test-2`), so
-   the number is stable no matter what subset of the corpus a run covers —
-   a `--only` run yields the same number as a full-corpus walk. A test deck
-   whose name carries no integer (or more than one) falls back to stable
-   encounter-order numbering. Because the number is the deck's own, two
-   decks that claim the same integer (e.g. a `… No FR` variant of test 3)
-   would both land on `progress-test-3`; keep one canonical deck per number
-   in `source\`.
-
-   For fast debug iteration on a single chapter, pass
-   `--only "<Chapter Folder Name>"`. The walk is scoped to that subdir
-   but the CSV's path schema stays corpus-root-relative, so
-   `deduplicate_csv.py` and `generate_dita.py` can keep `--image-root`
-   pointing at the corpus root without re-editing. **Don't be tempted
-   to narrow `--input-root` instead** — that changes the relpath schema
-   and breaks the downstream tools, one folder segment short.
-
-   To build and review **just the main document** without first carving the
-   tests out of `source\`, pass `--exclude-tests`: the walk still covers the
-   whole corpus but drops every progress-test and final-assessment deck,
-   emitting only the `main` publication. It composes with `--only`.
-
-   GramFrame needs the full time + frequency coordinate system to render a
-   gram, so an **image GLC-backed gram** (its inner asset a pre-rendered
-   `.png`/`.jpg` embedded inline) requires its `time_end`, `bandwidth`, and
-   `bandcentre` view fields. `time_end` (the time period, in seconds) is
-   measured from the image's **pixel height** (scan lines) at extraction, not
-   read from the `.glc` (issue #148), then multiplied by the `.glc`'s
-   `update_period` — the seconds one scan line represents — where it states one
-   (issue #160; absent means `1`, i.e. seconds == rows);
-   `bandwidth`/`bandcentre` come from the `.glc`. A
-   **`.wav`-backed gram is exempt**: it is surfaced as a plain link to its
-   `.glc` (the on-PC GLC viewer renders it live, reading the `.glc` directly),
-   so no GramFrame table is emitted and the view fields are never consumed — a
-   blank one is fine. Extraction **fails fast** (writing the CSV first so its
-   `warnings` column is inspectable, then exiting non-zero) when an **image**
-   GLC gram is missing its `bandwidth` or `bandcentre` — surfacing the problem
-   here rather than late and cryptically in `deduplicate_csv.py`. A blank
-   `time_end` is **not** a fail-fast: because it is image-derived it follows the
-   "missing assets dangle" rule — a missing image is flagged `asset file
-   missing on disk`, and a present-but-unreadable image gets a non-fatal
-   `gram time period unknown` warning; dropping a readable image in and
-   re-running resolves it. (`.wav`-backed grams, assetless/dangling GLC rows,
-   and analysis-sheet rows are exempt from all of the above.) Fix the offending
-   GLC(s)/image(s) and re-run. For dev/exploration against an incomplete
-   corpus, pass `--relaxed` to substitute the default `100` for each missing
-   view field and complete the run; this is not for deliverable output
-   (GramFrame needs the real values).
-
-   Extraction also checks that **every referenced asset file is present on
-   disk**. A row whose `png_path` names an image or `.wav` that is missing
-   (e.g. an analysis sheet whose PNG never made it into `source\`) would
-   otherwise dangle silently through the generator and only surface as a
-   DITA-OT *"resource cannot be loaded"* error at publish. Instead, each such
-   row is flagged with `asset file missing on disk` in its `warnings` column,
-   and the run logs an enumerated list (`extract.log`, `CSV line N: … -> path`)
-   so you can track and triage them — fix the source file, or drop the row.
-   Rows that legitimately carry no asset (assetless GLC links, a gram with no
-   analysis hyperlink) are exempt. This is a **warning** by default (the CSV is
-   still written, honouring the "missing assets dangle, they don't crash"
-   rule); pass `--strict-assets` for a focused cleanup pass that hard-fails
-   (exit 1) until every referenced asset is present or its row dropped.
-
-   A single missing *file* is distinct from a **whole missing folder**. When a
-   gram's entire asset folder is gone — an author deleted the gram, so *every*
-   directory its hyperlinks reference is absent on disk — the gram is not a set
-   of dangling assets to flag but a removed gram: extraction **drops it from the
-   CSV entirely** (a logged skip, `whole asset folder is missing`, counted in
-   the extraction summary), rather than emit a topic whose every reference would
-   fail at publish. The single-missing-file case above (folder still present)
-   keeps being flagged, not dropped — only a wholesale-deleted folder is
-   skipped.
-
-   **Stale analysis-sheet links.** A common legacy artefact is a gram whose
-   analysis-sheet hyperlink still points at an *earlier build's* folder (e.g. a
-   `Working grams week 3\…` href on a deck now filed under week 4), even though
-   the gram's real analysis sheet moved with it and now sits beside the gram's
-   own `.glc` files. When the linked analysis image can't be found on disk,
-   extraction tries to recover before flagging:
-   - if the gram carries a `vessel_name` (it is real, exploitable content), it
-     **looks in the gram's own Lofar folder(s)** for an analysis sheet
-     (`*analysis*` / `*analaysis*`, `.png`/`.jpg`/`.jpeg`) and, if found,
-     **repoints the row at that sibling** — a logged, silent recovery. If no
-     sheet is found there, the row is flagged `asset file missing on disk` as
-     above (nothing is silently lost);
-   - if the gram has **no `vessel_name`**, it is mangled legacy content that
-     can't be exploited, so the analysis sheet is **dropped entirely** (no
-     analysis row, no warning) while the gram's resolved Lofar rows are kept.
-   This recovery only ever fires for an analysis image that isn't on disk; a
-   correctly-linked sheet is untouched, so it can't change output for grams that
-   already resolve.
-
-   The **reverse** case is the same stale link seen from the `.glc` side: when
-   a gram's analysis-sheet *header* points at a stale folder, its `GramNN/`
-   `.glc` files match no header by folder key and would be dropped with a
-   `.glc … names folder … but no matching header on this slide` warning — the
-   gram's Lofars silently lost. So before warning, extraction checks the
-   `.glc`'s own on-disk folder for a sibling analysis sheet (the same
-   `*analysis*` / `*analaysis*` image the recovery above would find). If one is
-   there — proof this is a real gram — the `.glc` is **reconnected to the header
-   carrying the same gram number** (a logged, silent recovery, no warning), and
-   the mis-linked analysis sheet is then recovered from that folder by the rule
-   above. Without a sibling sheet (or a matching header) the `.glc` is dropped
-   and the warning stands, exactly as before.
-
-4. **Stage 4 — Manual CSV review (technical author).** Open
-   `extracted.csv` in Excel. The author should:
-   - fill in any empty `vessel_name` they recognise,
-   - resolve any rows whose `warnings` column is non-empty,
-   - save back as UTF-8 CSV (not `.xlsx`).
-   The CSV's UTF-8-with-BOM and CRLF format keeps Excel's encoding
-   detection happy. The `wav_treatment` column is deprecated and
-   ignored — the generator dispatches on the GLC's inner asset
-   extension, no author decision is required.
-
-5. **Stage 5 — DITA generation.** `generate_dita.py` consumes the
-   signed-off CSV and writes a self-contained DITA tree: **one topic
-   per gram** at `dita/<publication>/<chapter>/gram-NN/gram_NN.dita`
-   (the N+1 CSV rows for the gram are merged — Analysis Sheet
-   section first, then one section per Lofar in `sequence` order).
-   Image-backed sections are titled `Lofar 1…N` and audio (`.wav`)
-   sections `WAV 1…M`, each on its own contiguous sequence: an audio
-   link resolves to no spectrogram, so numbering it off the Lofar
-   counter promised a LOFAR gram the link cannot show.
-   For `main`, the chapter is the **week** (feature 008): a bare-integer
-   `target_chapter` of `1`…`4` becomes `dita/main/week-N/`, headed
-   `Week N`, and the per-gram `NN` is the effective gram number
-   (`target_gram_id` when the dedupe step renumbered a collision, else
-   `gram_id`). Each week is a **sub-document**: a chapter topic at
-   `dita/main/week-N/week_N.dita` that the ditamap references with the
-   week's gram topicrefs nested one tier below it, so the publication
-   index lists the weeks and each week's page lists its grams.
-   Every referenced asset (PNG, WAV, analysis sheet) is copied beside
-   the topic with a stable per-section name (`analysis.png`,
-   `lofar-1.png`, `lofar-2-i.png`, ...) so each `href` in the topic
-   is a bare filename — no `../` traversal. Each publication's ditamap
-   is written **inside its folder** (`dita/<pub>/<pub>.ditamap` with
-   folder-relative hrefs — nothing at the `dita/` root except the
-   skipped report and DITAVAL profiles), so a publication
-   folder is self-contained and can be opened in Oxygen as-is. Output
-   is deterministic: re-running the same CSV
-   produces byte-identical files (including the copied assets). If a
-   referenced asset is missing on disk, the generator logs a warning
-   and still emits the topic with the intended local href — dropping
-   the asset in at the expected source path and re-running resolves
-   the dangling reference without churning the topic XML.
-
-   *Temporary debugging aid.* Because `main` renumbers and re-buckets grams
-   (several source decks fold into one `week-N/` folder, and within-week
-   collisions renumber via `target_gram_id`), a published `week-N/gram-NN` no
-   longer matches the publication / week / gram number you would search for in
-   the source PPTX. Each gram page can therefore carry a visible
-   **instructor-only** block mapping it back: source publication, source
-   chapter/deck title, original `gram_id`, the published week + gram number, and
-   the analysis image's source path. It is the fast way to trace a published
-   page — e.g. one whose analysis image failed to load — to the deck it came
-   from. The block is **off by default**; pass `--debug-provenance` (or
-   uncomment it in `write.py`) to stamp it. It is tagged `audience="-trainee"` so
-   it never leaks into a student edition.
-
-6. **Stage 6 — Build verification (Oxygen).** Build both the instructor
-   profile (no audience exclusion) and the trainee profile (excluding
-   `audience="-trainee"`). Vessel names should appear only in the
-   instructor build; analysis topics should not appear in the trainee
-   build at all.
-
-## CSV column reference
-
-Reviewers should not edit the identity columns
-(`publication`, `chapter`, `gram_id`, `topic_type`, `sequence`,
-`topic_filename`); the others are author-editable.
-
-Because these columns are pipeline-authored, the tools treat a blank value in a
-*required* identity column — `publication`, `gram_id`, `topic_type`, `sequence`,
-`topic_filename` (`chapter` is empty-allowed for the progress tests) — as a
-hard error rather than coercing it to empty, so a defect surfaces loudly instead
-of producing a malformed topic (constitution principle VII, "Strict on
-Self-Authored Data"). The view fields
-(`time_end`/`bandwidth`/`bandcentre`) are **not** in this set: they only feed
-the image GramFrame table, so a `.wav` row — surfaced as a `.glc` link, never a
-GramFrame render — may leave them blank. `time_end` is additionally special: it
-is measured from the referenced image's pixel height at extraction rather than
-read from the `.glc` (issue #148) — scaled by the `.glc`'s `update_period` where
-one is stated (issue #160) — so it is populated automatically for image grams
-and blank when there is no measurable image. The dedup/generate view key
-still uses the three to keep two grams with *different* windows from merging,
-but reads them tolerantly (a blank degrades to empty, so blank-view rows simply
-share a key) rather than hard-failing.
-
-| # | Column | Editable? | Notes |
-|---|---|---|---|
-| 1 | `publication` | no | `main`, `progress-test-N`, or a standalone assessment (`AAAC-final-assessment`, `SSAC-final-assessment`, … — see the course-code rule below). |
-| 2 | `chapter` | no | Empty for progress-test rows. |
-| 3 | `gram_id` | no | Format `Gram NN`. |
-| 4 | `vessel_name` | yes | Instructor-only content. |
-| 5 | `topic_type` | no | `glc`, `analysis`, or `demon`. A `demon` row (issue #151) is an alternately-rendered gram view seeded by ingest; the generator renders it as the gram's leading GramFrame (before the Lofars, after the analysis sheet). |
-| 6 | `sequence` | no | 1-based per gram, scoped per `topic_type`. |
-| 7 | `topic_filename` | no | `gram_NN.dita`. Every row of a single gram (the demon(s), one per Lofar, plus one analysis) shares this filename; the generator merges the rows into one DITA topic per gram. |
-| 8 | `display_text` | yes (rare) | Human-readable link label from the PPTX run. |
-| 9 | `link_href` | yes (rare) | Raw hyperlink URI from the PPTX run; always a `.glc` in the audited corpus. |
-| 10 | `glc_path` | yes | Resolved `.glc` path relative to the source folder. |
-| 11 | `time_end` | yes | The gram's time period in seconds. Measured at extraction as the referenced image's **pixel height** (scan lines) × the GLC's `update_period` (seconds per scan line), **not** the GLC's `bottom_crop` (issues #148/#160). A GLC that states no `update_period` means `1`, so the value equals the pixel height — the historical case. Numeric string, blank for `.wav` rows and when the image cannot be measured. |
-| 12 | `bandwidth` | yes | From GLC `bandwidth`; numeric string. Width of the frequency band. |
-| 13 | `bandcentre` | yes | From GLC `bandcentre`; numeric string. Centre of the band. The frequency axis is derived from the pair: `freq_start = bandcentre − bandwidth/2`, `freq_end = bandcentre + bandwidth/2` (issue #87). Replaces the former single `freq_end` column. |
-| 14 | `png_path` | yes | Asset named inside the GLC, resolved relative to the source folder. `.png`/`.jpg`/`.gif` → embedded inline; `.wav` → GLC-viewer link (the `.glc` + `.wav` pair is copied alongside the topic). |
-| 15 | `wav_treatment` | yes | Deprecated; left blank. Retained only for CSV round-trip compatibility. |
-| 16 | `warnings` | yes (clear after fix) | Comma-joined recoverable issues. |
-
-Optional, additive columns are appended at the right edge and read with an
-empty default, so a CSV without them behaves exactly as before:
-
-| Column | Written by | Notes |
-|---|---|---|
-| `target_chapter` | extractor / author | **Feature 008/009:** for `main`, the bare-integer **week** (`1`…`4`) a gram lands in. Set automatically from a `Week N` deck title; for a **no-week** deck (e.g. Pub10, Legacy Pub 10) extraction now **even-slices** the deck's grams across the four weeks (`floor(G/4)` per week, remainder to the earliest weeks, in source order) instead of leaving it blank (feature 009). Remains author-editable. The generator expands a bare integer to heading `Week N` and folder `main/week-N/` (`main` carries no per-document tier). Empty falls back to the source `chapter`. |
-| `master_png_path` | `deduplicate_csv.py` | Empty = not redirected. Non-empty = the `png_path` of the master copy this row's large duplicated asset should link to instead of copying its own. Only assets strictly over 10 MiB that genuinely duplicate another row are redirected; for `.wav` rows "genuinely duplicate" also requires identical `time_end`/`bandwidth`/`bandcentre` — two `.glc` files windowing the same recording differently are never merged, so neither student view is lost (issues #78, #87). Run `python scripts/deduplicate_csv.py --csv signed.csv --image-root source/ --out signed.dedup.csv`, then `generate_dita.py` against the `.dedup.csv`. Reverse with `python scripts/rehydrate_dita.py --dita dita/ [--gram gram-NN]`. |
-| `analysis_doc_path` | extractor | **Feature 013:** path to the analysis sheet's editable Word original (`.doc`/`.docx`), relative to the source folder, or empty when the sheet only ever existed as an image. The generator copies the named file into the gram's topic folder as `analysis.doc`/`analysis.docx` and references it from nothing — it is parked there for an analyst who later has to amend the sheet. Resolved at extraction from the deck's own hyperlink where that names a Word file, otherwise by same-stem sibling probe (`.doc` before `.docx`) beside the resolved analysis image, including a sheet recovered from a Lofar folder. Author-editable and empty-allowed; a recorded file that is absent at generate time warns and continues, and because nothing links it there is no dangling href to repair. |
-| `target_gram_id` | `deduplicate_csv.py` | **Feature 008/009:** empty = use `gram_id` unchanged. Non-empty = the renumbered gram number. The scheme is chosen by `deduplicate_csv.py --main-numbering` (feature 009): **`per-week`** (default) numbers each week's `main` grams as contiguous `1..k` — no gaps and restart at 1 per week, so a week reads gram 1, 2, 3 … with no holes even when its decks' native numbers are gappy or jump (issue #102); within a week the native-`Week N` deck takes the low numbers and any sliced no-week deck (Pub10) follows as the contiguous tail. **`continuous`** numbers `main` as one `1..N` sequence across the four weeks (week N starts past week N-1's maximum). Non-`main` publications always use the per-`(publication, chapter, doc)` bump-on-collision rule. `gram_id` is never mutated; the generated folder/file/title use the effective number. The gh-pages and PR-preview builds use the default `per-week`. If two distinct grams still collide on a week + number, `generate_dita.py` aborts with a per-collision error telling you to run the dedupe step. |
-
-### Editing the CSV in Excel — what can go wrong
-
-The intermediate CSV is written `utf-8-sig` (BOM included), CRLF
-line-terminated, with `QUOTE_MINIMAL` quoting (R11). Excel can mangle
-all three of those if you "Save As" instead of "Save":
-
-- **Encoding flipped to Windows ANSI.** Excel's default
-  *Save As → "CSV (Comma delimited)"* writes the file in the Windows ANSI
-  code page (cp1252), not UTF-8. The readers (`generate_dita.py` and
-  `deduplicate_csv.py`) **tolerate this**: they try UTF-8 first, then fall
-  back to cp1252, so the convenient default save loads cleanly and you no
-  longer need the awkward *"CSV (MS-DOS)"* option (which uses a different,
-  OEM code page and is now best avoided — it can mangle non-ASCII glyphs
-  under the cp1252 fallback). For a byte-clean round-trip that preserves the
-  BOM, prefer *Save As → CSV UTF-8*. A fallback decode is noted at DEBUG
-  level in `generate.log` / the dedupe log — it stays off the console,
-  since the cp1252 save is a supported round-trip rather than something
-  you must act on.
-- **BOM stripped** if you re-save as plain CSV without `Unicode (UTF-8)`
-  selected — non-ASCII vessel names no longer crash the reader (see above),
-  but the byte-level round-trip invariant in `csv-schema.md` no longer holds.
-- **Line endings flipped** to LF on macOS or to mixed endings in some
-  cross-platform flows. `generate_dita.py` tolerates this on read, but
-  the byte-level round-trip invariant in `csv-schema.md` no longer holds.
-- **Leading zeros lost** if Excel auto-coerces `Gram 05` style cells.
-  Stick to text-cell format for the identity columns.
-- **Quoting changes** if Excel decides a free-form column needs quoting
-  where the writer did not. Functionally harmless but breaks byte-level
-  diffs across runs.
-
-Mitigation: open the CSV with `Data → From Text/CSV → 65001: Unicode (UTF-8)`
-and save back with the same encoding; do not edit identity columns
-(`publication`, `chapter`, `gram_id`, `topic_type`, `sequence`,
-`topic_filename`).
-
-## Corpus drift the extractor handles
-
-The legacy decks mix many authoring styles; `extract_to_csv.py` normalises
-the following real patterns, each a live failure before it was handled.
-(`extract_grams_from_slide` is the single grouping function both the
-extractor and `introspect_pptx.py` share, so a fix here flows to both.)
-
-- **Whitespace-padded titles** ("Battleship&nbsp;&nbsp;&nbsp;" forcing an
-  in-shape line break) — whitespace runs collapse to a single space before
-  splitting.
-- **Vestigial overlays** — a hidden `Group 197` shape stack carries dead
-  shape-level links to `file:///…` paths; header detection rejects any
-  `file:///` shape link.
-- **`.doc` vs `.docx` analysis sheets** — only `.doc/.docx/.png/.jpg/.jpeg`
-  are accepted as shape-level header links; a `.glc` at the shape level is
-  authoring residue and is skipped.
-- **Folder-name grouping, not screen position** — a header pairs with its
-  `.glc` candidates by **shared gram folder** in the URL
-  (`…/Gram001/… ↔ …/Gram001/…`), URL-decoded and lowercased so `Gram%20001`
-  and `Gram 001` collapse to one key.
-- **Multi-shape-type clicks** — hyperlinks are read from every descendant
-  `p:cNvPr/a:hlinkClick`, covering autoshape, picture, connector and
-  graphic-frame wrappers uniformly (picture-shape clicks were previously
-  invisible).
-- **SmartArt-embedded links** — a gram authored as a SmartArt diagram keeps
-  its hyperlinks under `ppt/diagrams/…_rels`; `_slide_diagram_hyperlinks`
-  walks those parts (and diagram-to-diagram refs) and threads node text back
-  into each `(text, href)`.
-- **Split-run labels** — a label split across runs (`"Lofar"` + `" 2"`) is
-  rejoined: a single-link paragraph returns the whole paragraph's text.
-- **Duplicate integer-only links** — a second link to the same `.glc`
-  labelled `"1"`/`"2"` is de-duped per href, keeping the longest label.
-- **Phantom / URL-encoded paths** — when a `content_root` is supplied each
-  paired `.glc` is checked on disk (missing → dropped with a WARNING), and
-  hrefs are `urllib.parse.unquote`d before the lookup so `%20` matches a real
-  space.
-- **Trailing-letter folder suffix** — a `.glc` in `Gram_11a/` whose header is
-  in `Gram_11/` is matched by retrying with the trailing `a` stripped.
-- **Office lock files** — `~$Name.pptx` lock files are filtered from the walk.
-- **Mixed student/instructor decks** — grams that resolve no `.glc` links are
-  hidden from the per-gram view (with the count surfaced); the header-only
-  rows are still emitted for downstream visibility.
-- **Final-assessment routing** — a deck matching `--final-pattern` (default
-  `final assessment`) routes to its own final-assessment publication instead of
-  falling through to `main`.
-- **Joining-assessment routing** — a deck matching `--joining-pattern` (default
-  `joining`) routes to its own joining-assessment publication (the initial
-  joining assessment) instead of falling through to `main`. The joining pattern
-  is checked before the final and test patterns, so a deck deliberately named
-  for the joining assessment never lands in those buckets. As with the other
-  standalone assessments, `--exclude-tests` drops it.
-- **Course-code naming for the standalone assessments** — the corpus holds one
-  final assessment (and one joining assessment) *per course*, so both are named
-  from the **course code** found in the deck's own name or its folder title:
-  `Instructor SSAC - Final Assessment_UPDATED` → publication
-  `SSAC-final-assessment`, `Instructor AAAC Final Assessment Updated` →
-  `AAAC-final-assessment` (map title `AAAC Final Assessment`), and likewise
-  `Instructor_SSAC_Joining Assessment` → `SSAC-joining-assessment`. Any
-  separator around the code works — space, `-` or `_` — since matching only
-  requires the code not be part of a longer word. The recognised
-  codes are the `COURSE_CODES` tuple in `extract_to_csv.py` (`AAAC`, `SSAC`) —
-  matched case-insensitively and whole-token, emitted upper-case; add a course
-  by adding its code there. A deck carrying **no** recognised code keeps the
-  legacy encounter-order `final-assessment-N` / `joining-assessment-N` name.
-  The counter is per-run, so before this rule two coded decks extracted in
-  separate `--only` runs both came out as `final-assessment-1` and collided on
-  publish; the code makes each name stable and scope-independent.
-
-### Design lessons worth keeping
-
-- **PPTX is just a zip.** When the high-level API misses a link (it will, in
-  legacy decks), drop to `zipfile` + `xml.etree.ElementTree`. A zip-grep
-  diagnostic is the difference between guessing and knowing where a
-  visible-but-unparsed hyperlink lives (`ppt/diagrams/_rels`,
-  `ppt/embeddings`, …).
-- **Surveys observe; pipelines transform.** `introspect_pptx.py` preserves
-  raw structure so drift stays visible; extraction normalises (whitespace,
-  vestigial overlays, duplicate links) because the CSV is a clean contract
-  for downstream stages.
-- **Filesystem existence is a good heuristic.** A `.glc` link to a file that
-  isn't on disk is almost always authoring residue, not content — filtering
-  on existence removes a surprising amount of drift cleanly.
-- **Match observed quirks, don't legislate cleaner authoring.** The
-  trailing-`a` fallback, integer-label dedup and split-run recovery are small
-  heuristics that fit real patterns rather than demanding re-authoring.
 
 ## Running tests
 
-The test suite is split across two layers:
-
-### Python `unittest` — pipeline behaviour and DITA XML output
+### Python `unittest`
 
 ```bash
 python -m unittest discover tests/
 ```
 
-Standard-library `unittest` discovery, no third-party test framework.
-Expected runtime: under one minute on a standard development workstation.
+Standard library only, no install step, under a minute. It covers the
+release packaging and the template's cross-file wiring
+(`test_package_release.py` — the guard between an edit and a manual Oxygen
+run), the theme overlays, the GramFrame bump and release-version scripts, and
+`publish_html.py`'s DITA-OT contract (mocked at the `subprocess` boundary),
+including that every topicref in the committed `dita/` resolves.
 
-This layer covers `mock_pptx.py`, `introspect_pptx.py`,
-`extract_to_csv.py`, the DITA shape emitted by `generate_dita.py`, the
-HTML pretty-printer inside `publish_html.py`, and the publisher's
-DITA-OT invocation contract (mocked at the `subprocess` boundary).
-
-When a test fails on the air-gapped network:
-
-1. Read the error message — the test ID names the file under test
-   (e.g. `tests.test_generate_dita.GenerateDitaTests.test_glc_topic_structure`).
-2. Read the per-stage log (`generate.log`, `extract.log`,
-   `introspect.log`) created at the project root, which captures DEBUG
-   detail from the most recent run.
-3. Re-run a single test for shorter feedback:
-   `python -m unittest tests.test_generate_dita.GenerateDitaTests.test_glc_topic_structure`.
-
-`tests/test_oxygen_sample.py` is the odd one out: it regenerates
-`demo/oxygen-sample/dita/` into a temp directory and byte-compares it against
-the committed tree. If it fails, nothing is broken — the committed sample is
-just stale. Re-run `python demo/oxygen-sample/regenerate.py` and commit the
-result.
-
-### Jest — rendered HTML output (spec 003)
+### Jest — rendered HTML output
 
 ```bash
 npm install        # one-off, on a host with internet access
 npm test
 ```
 
-The Jest layer (`tests/web/`) verifies the *rendered* HTML output of
-the dual-edition publish pipeline. It runs against the live `html/`
-tree at the repo root, so it MUST be invoked *after* a successful
-`python scripts/publish_html.py` run. The `dita/` and `html/` trees
-are **not committed** — CI's web job rebuilds them from the committed
-`source/` mock corpus via the full pipeline (extract → dedupe →
-generate → publish) before running Jest, and the gh-pages regenerate
-workflow publishes the browsable preview. Jest asserts:
+The Jest layer (`tests/web/`) checks the *rendered* `html/` tree, so run it
+after `python scripts/publish_html.py`. CI's web job renders `html/` from the
+committed `dita/` and runs it on every PR. It asserts:
 
 - **No leakage of "instructor" content into the student edition** —
   recursive case-insensitive grep over every file and every path
@@ -1011,39 +148,14 @@ workflow publishes the browsable preview. Jest asserts:
 - **Shared landing page** — `html/index.html` exposes two
   unambiguous links to the two editions.
 
-Output idempotency (byte-identical HTML across publish runs over an
-unchanged source) is verified by the gh-pages regenerate workflow,
-which publishes twice and tree-compares the results.
-
-The Jest layer is developer-time only — it is not part of the air-
-gapped runtime contract. The Python `unittest` suite remains the
-canonical air-gapped test surface.
-
-## Troubleshooting
-
-| Symptom | Likely cause | Fix |
-|---|---|---|
-| `NotImplementedError: Shape grouping is not implemented yet.` | Expected pre-handover (FR-015). | Run introspection against a real instructor PPTX, answer the five questions in the stub's docstring, then implement the function. |
-| `extract_to_csv.py` exits 0 with empty CSV. | `--input-root` does not contain any `.pptx`. | Verify the path; the walker is recursive. |
-| CSV opens with garbled non-ASCII vessel names in Excel. | The file lost its BOM during Save As. | Re-export from Excel via *File → Save As → CSV UTF-8*. |
-| `UnicodeDecodeError` when running `write.py`/`dedupe.py` after editing the CSV in Excel. | Excel's default *"CSV (Comma delimited)"* save writes Windows ANSI (cp1252), not UTF-8; older builds of the reader were strict utf-8. | Fixed: the readers now fall back to cp1252, so the **default save just works** — you no longer need the awkward *"CSV (MS-DOS)"* option, and the fallback is logged at DEBUG (no console warning). For a byte-clean round-trip, prefer *Save As → CSV UTF-8*. |
-| `generate_dita.py` warns "Asset missing, href will dangle". | `png_path` (or the WAV's `link_href`) does not resolve to a file under `--image-root`. | Check the path in the CSV row, or pass a different `--image-root`. The topic is emitted with its intended local href anyway — once the asset is in place at the expected source path, re-running the generator copies it without touching the topic XML. |
-| Oxygen / DITA-OT reports `[DOTX008E] The resource '…analysis-20sheet-20.png' cannot be loaded`. | The topic references an asset (here an analysis sheet PNG) that is not present in the built tree — the source file was missing at generate time, so the generator dangled the href. (`-20` is DITA-OT's rendering of the URL-escaped space `%20` in the original filename.) | Catch it upstream: `extract_to_csv.py` now flags any referenced-but-missing asset with `asset file missing on disk` in the CSV `warnings` column and an enumerated `extract.log` list, so re-run extraction and triage those rows (restore the source file, or drop the row) before publishing. To map a published `week-N/gram-NN` back to the source deck/gram it came from, regenerate with `--debug-provenance` and read the source-provenance block at the top of the gram page (off by default). |
-| Every published page 404s, and the content sits one folder deeper than the links expect — e.g. `html\instructor\main\main\week-1\week_1.html` exists but `html\instructor\main\week-1\week_1.html` (the link `index.html` uses) does not. The outer folder holds only `index.html` and the CSS/resources. | A topic referenced a file **outside its publication folder**, so DITA-OT resolved the job root to the *parent* of the map's folder and mirrored that extra tier into the output — stranding `index.html` and every generated link one level above the content. The usual source was a cross-publication deduplication redirect: `deduplicate_csv.py` grouped byte-identical assets by content alone, so a gram an assessment deck reuses from the week it came from was redirected as `..\..\..\<other-pub>\…` (issue #164). One such reference nests the whole publication. | Fixed on both sides: dedupe no longer groups across publications, and the generator refuses a cross-publication redirect (copying the asset locally with a `lies outside the publication` warning) so an older CSV heals without re-running dedupe. Re-run `dedupe.py` then `write.py`, and republish. To confirm a tree is clean before publishing, check that no `href` in `dita\<pub>\` resolves outside `<pub>\`. |
-| `GLC missing bandwidth` / `bandcentre` warnings in CSV. | Source GLC is missing those band elements (R6). | An **image** GLC-backed gram needs `bandwidth` / `bandcentre` for GramFrame — fix the GLC; see next row. (`time_end` is measured from the image, not the GLC — issue #148 — so a missing `bottom_crop` is no longer warned. `.wav` rows, analysis-sheet rows and dangling GLC rows are exempt.) |
-| `gram time period unknown — could not read image height` warning in CSV. | The gram's image is present on disk but its pixel height couldn't be read (unrecognised/corrupt PNG/JPEG/GIF), so `time_end` is blank (issue #148). | Confirm the file is a valid image in the expected format and re-run; if the image itself is missing you'll instead see `asset file missing on disk` (drop the correct image in). This is a warning, not a fail-fast. |
-| `GLC invalid update_period '…' — assumed 1 s per scan line` warning in CSV. | The GLC states an `update_period` that isn't a positive number, so the seconds-per-scan-line scaling can't be applied and extraction fell back to `1` (issue #160). | Open the `.glc` and fix the value (`<update_period>2</update_period>`), then re-run — the affected gram's `time_end` is otherwise too short by that factor. A GLC with **no** `update_period` is normal and never warns. |
-| A gram's time axis reads half (or double) its true length. | The GLC carries an `update_period` other than `1` — e.g. `2`, meaning each scan line is 2 s — and the CSV predates issue #160, when `time_end` was the raw pixel height. | Re-run `extract.py` on the current code and re-generate; `time_end` is now height × `update_period`. Check `extract.log` for the `… x update_period …` INFO lines listing every scaled gram. |
-| `extract_to_csv.py` exits 1: "GLC gram view field(s) missing — GramFrame cannot render". | An **image** GLC-backed gram's GLC has no band fields; GramFrame can't render without them. (`.wav`-backed grams are exempt — they link to the `.glc` and never render a GramFrame table. `time_end` is image-derived and dangles rather than failing fast.) | Fix the offending GLC(s) listed in the error so they carry `bandwidth` and `bandcentre`, then re-run. To keep exploring the toolchain against an incomplete corpus, re-run with `--relaxed` to substitute the default `100` (not for deliverable output). |
-| `GLC malformed: ...` warning. | Source GLC failed `xml.etree.ElementTree.parse`. | Open the file in a text editor; usually it is truncated. The pipeline will not block on this. |
-| Generator produces `skipped.txt` rows. | A GLC row's inner asset is missing or has an extension other than `.png`, `.jpg`, `.gif`, `.wav`. | Drop the asset into the expected source path and re-run, or accept the skip if the row is genuinely unusable. |
+Output idempotency (byte-identical HTML across publish runs) is verified by
+the gh-pages regenerate workflow, which publishes twice and tree-compares.
 
 ## Publishing to HTML (optional)
 
-DITA-OT renders the generated DITA tree to HTML5 for development
+DITA-OT renders the committed DITA tree to HTML5 for development
 sanity-checks. **Oxygen XML Author remains the production publishing
-path** — the DITA-OT preview is for inspection only, and is not part of
-the automated pipeline.
+path** — the DITA-OT preview is for inspection only.
 
 DITA-OT and its Java runtime are **not bundled** with this project. The
 maintainer transfers the installers across the air-gap manually:
@@ -1057,7 +169,7 @@ maintainer transfers the installers across the air-gap manually:
 4. Unzip DITA-OT to a stable location (e.g. `C:\dita-ot-4.2.4`) and
    confirm `bin\dita.bat --version` runs.
 
-Render the generated tree:
+Render the committed tree:
 
 ```bash
 python scripts/publish_html.py --dita-ot /path/to/dita-ot-4.2.4
@@ -1203,7 +315,7 @@ See the full recipe in
 ### Common pages and the Grams nav folder (feature 010)
 
 Oxygen renders each **direct child of a ditamap** as a header-bar tab and a
-welcome-page tile, so listing grams at the root floods the nav. Every generated
+welcome-page tile, so listing grams at the root floods the nav. Every
 ditamap lives **inside its publication folder** (`dita/<pub>/<pub>.ditamap`,
 hrefs relative to that folder — no ditamap at the `dita/` root) and is shaped
 per publication kind:
@@ -1236,20 +348,16 @@ per publication kind:
 `main`, each week is a **sub-document**: a chapter topic (`week-N/week_N.dita`)
 whose `<topicref>` nests the week's gram topicrefs one tier below it, so the
 rendered publication lists the weeks and each week's own page lists its grams —
-rather than every gram landing on one very long page. Because the weeks now sit
-at the top level (with no Grams folder to park a weekless gram under), a `main`
-row with no week assigned (a Pub10-style deck whose `target_chapter` an analyst
-hasn't filled in) is a **fail-fast** error — fill in `target_chapter` and re-run.
+rather than every gram landing on one very long page. A new `main` gram
+belongs under one of the weeks: add its topicref inside that week's
+`<topicref>`, in gram-number order.
 
 The common pages come from `static/` at the repo root: top-level `*.dita`
 (Welcome first, Security second, any extras alphabetical) plus their image
-subfolders. `generate_dita.py` copies the whole tree into **each** publication
-folder and references it by bare filename beside the in-folder ditamap — no
-`../`.
-Point elsewhere with `--static-root <dir>` (default `static/`); a missing folder
-simply omits the pages (logged warning) rather than failing the build. Edit
-`static/welcome.dita` and `static/security.dita` in Oxygen like any topic — the
-committed copies are mock development content. See [`static/README.md`](static/README.md).
+subfolders. Each publication folder carries its own copy, referenced by bare
+filename beside the in-folder ditamap — no `../`. Edit `static/welcome.dita`
+and `static/security.dita` in Oxygen like any topic, then copy the change into
+each `dita/<pub>/` — the committed pages are mock development content. See [`static/README.md`](static/README.md).
 
 ### Configuring Oxygen transformation scenarios (production publisher)
 
@@ -1273,13 +381,13 @@ never overwrites a previous publication's output.
    | Temporary files directory | `Z:\dita-temp\${cfn}` |
 
    On the **Parameters** tab, set `args.filter` to `Z:\dita\instructor.ditaval`
-   — the file `generate_dita.py` writes beside `trainee.ditaval`. It strips the
+   — the file beside `trainee.ditaval` at the root of the DITA tree. It strips the
    one piece of student-only content (the in-body 7 Questions section,
    `audience="student-only"`) and keeps everything else. Left blank, the
    section still reaches the HTML and is only hidden by
    `resources/student-only.css`; and a filter that has no rule for
    `student-only` makes Oxygen end every publish with *"No rule for
-   audience=student-only was found in the DITAVAL file"*. Both generated
+   audience=student-only was found in the DITAVAL file"*. Both
    DITAVALs name both audience tokens, so neither edition logs that.
 
 3. On the **Templates** tab, select `theme\pptx-transform\pptx-transform.opt` —
@@ -1348,9 +456,8 @@ local edit here. See `theme/oxygen-protection/README.md`.
    |---|---|
    | `args.filter` | `Z:\dita\trainee.ditaval` |
 
-   Use the absolute drive-letter path to the `trainee.ditaval` file that
-   `generate_dita.py` writes at the root of its `--out` folder (i.e., one level
-   above the per-publication subfolders).
+   Use the absolute drive-letter path to the `trainee.ditaval` file at the root
+   of the DITA tree (one level above the per-publication subfolders).
 
    This is the **only** difference between the two scenarios. The template reads
    `args.filter` to recognise the student edition, and hides the search box
@@ -1501,31 +608,16 @@ This matches the `publish_html.py` dev-preview layout
 ## The sample publication (fast Oxygen iteration)
 
 Tuning the Oxygen Responsive WebHelp template means publishing, looking, and
-publishing again — by hand, on a technical author's machine. The full corpus is
-far too slow a loop for that, so `demo/oxygen-sample/` holds a **miniature
-publication whose generated DITA tree is committed**: nine gram pages that still
-exercise the week IA, the flat progress-test nav, the static common pages,
-lofar/WAV/analysis/demon blocks, and per-week renumbering.
+publishing again — by hand. The full `dita/` tree is too slow a loop for
+that, so `demo/oxygen-sample/dita/` holds a **miniature publication**: nine
+gram pages that still exercise the week IA, the flat progress-test nav, the
+static common pages, lofar/WAV/analysis/demon blocks, and per-week numbering.
+One page (`main/week-1/gram-02`) carries **two demons and five lofargrams**, a
+combination built specifically to stretch the template.
 
-Open `demo/oxygen-sample/dita/main/main.ditamap` in Oxygen and publish. No
-Python step is needed first — that is the whole reason the tree is committed,
-and it is the one deliberate exception to "`dita/` is not committed".
-
-One page (`main/week-1/gram-02`) carries **two demons and five lofargrams** — a
-combination that appears nowhere in the corpus (grams top out at four lofars),
-built specifically to stretch the template.
-
-Rebuild it after editing `demo/oxygen-sample/sample.csv`:
-
-```bash
-python demo/oxygen-sample/regenerate.py
-```
-
-Then commit both the CSV and the regenerated tree; `tests/test_oxygen_sample.py`
-fails if they are out of step. The roster, the Oxygen scenario settings and the
-synthesised rows are documented in
-[`demo/oxygen-sample/README.md`](demo/oxygen-sample/README.md).
-
+Open `demo/oxygen-sample/dita/main/main.ditamap` in Oxygen and publish. It is
+plain committed DITA now, like `dita/`: edit it by hand. (It was generated from
+a sample CSV; that CSV and its regenerate script are at `generator-final`.)
 ### The design loop
 
 Design work happens against the **real Oxygen output**, not the DITA-OT dev
@@ -1572,58 +664,16 @@ tree you committed: republish by hand, run `theme/sync.py`, commit, and the
 push to `main` syncs it. (The DITA-OT dev preview is published separately, and
 stays at `/html/`.)
 
-New styling hooks belong in the **DITA source** — an `outputclass` the
-generator emits — never in a preview-only post-processing step, so both
-renderers see them.
+New styling hooks belong in the **DITA source** — an `outputclass` on the
+element — never in a preview-only post-processing step, so both renderers
+see them.
 
 ## Known limitations
 
-- **Shape grouping is a documented stub (FR-015).** The
-  `extract_grams_from_slide` function in `extract_to_csv.py` raises
-  `NotImplementedError` until the introspection report from a real
-  instructor presentation answers the five questions in the stub's
-  docstring. Every other piece of extractor infrastructure is fully
-  implemented and tested.
-- **WAV `TBD` rows are skipped, not failed (R8).** They are recorded in
-  `skipped.txt`. The pipeline never infers `wav_treatment` — the
-  technical author is the sole authority.
-- **Output is always rebuilt from scratch.** `extract_to_csv.py`,
-  `deduplicate_csv.py`, and `generate_dita.py` each clear their target
-  (the output CSV, the deduped CSV, and — for the generator — each
-  publication folder its CSV produces) at
-  the start of a run. This verifies the target isn't locked (e.g. open
-  in Excel or Oxygen) and guarantees a failed or re-pointed run can't
-  leave a previous document's output behind for a later stage to
-  silently consume. `deduplicate_csv.py` skips the wipe when `--out`
-  rewrites `--csv` in place.
-- **`generate_dita.py` rebuilds each publication it produces, and only
-  those.** Every run wipes `dita/<pub>/` for each publication in its CSV
-  before writing it — so a gram deleted from the PPTX disappears from the
-  DITA tree rather than lingering as an orphan the regenerated ditamap no
-  longer references. The publication folder is the unit because the
-  ditamap is rewritten wholesale per publication: folder and map are
-  rebuilt together, so the tree and its nav can never disagree.
-  Publications *not* in the CSV are left untouched, which is what lets a
-  suite of documents be built up in one `dita/` tree over successive
-  scoped runs and published one by one.
-- **Nothing wipes the whole `dita/` tree.** There is no flag for it and no
-  wrapper toggle: the generator's blast radius is exactly the publication
-  folders its own CSV produces. On the target `--out` is `Z:\dita`, whose
-  other contents — anything the author keeps alongside the generated
-  publications — belong to the operator, so clearing it outright is a
-  deliberate manual act: **delete the folder by hand** before the run when
-  you want a from-scratch rebuild of everything. (`generate_dita.py` used
-  to take a `--clean` flag that did this; it was removed because a wipe
-  that broad is too easy to carry accidentally in a tuned wrapper. Passing
-  it now fails fast with argparse's `unrecognized arguments: --clean` —
-  if you see that, delete the flag, and any `CLEAN_ALL` line, from your
-  tuned `write.py` or `pipeline.py`.)
-  Note `skipped.txt` is rewritten each run either way, so it describes
-  the current run, not the accumulated tree. (A `manifest.txt` listing
-  every file produced used to be written beside it; it was removed
-  because nothing consumed it and, sitting at the root of a tree built
-  up over several scoped runs, it described only the last one.)
-- **Windows orchestrator only.** `run_pipeline.bat` is a Windows batch
-  file; on POSIX systems run the Python scripts directly.
-- **One third-party dependency.** Only `python-pptx` is required at
-  runtime; tests use the standard library only.
+- **The publish cannot be verified locally.** The Oxygen WebHelp CLI needs a
+  licence this project does not have, so every template change ends in a
+  manual Oxygen run. `tests/test_package_release.py`'s cross-file wiring
+  checks are what stand between an edit and that run.
+- **The common pages are duplicated per publication.** Oxygen publishes each
+  ditamap independently, so each publication folder carries its own copy of
+  `static/`. An edit to a common page has to be made in each copy.

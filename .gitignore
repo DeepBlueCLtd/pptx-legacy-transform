@@ -231,10 +231,9 @@ source.csv
 source.dedup.csv
 ingest_report.txt
 
-# Pipeline output trees — never committed. The PR CI web job and the
-# gh-pages regenerate workflow rebuild them from source/ via the full
-# pipeline; gh-pages carries the browsable preview.
-/dita/
+# The DITA preview output — never committed. dita/ IS committed (the
+# generator that used to produce it is retired; tag generator-final); CI and
+# the gh-pages workflow render html/ from it with publish_html.py.
 /html/
 
 # Oxygen publish output. The pptx-transform.xpr scenarios write the
