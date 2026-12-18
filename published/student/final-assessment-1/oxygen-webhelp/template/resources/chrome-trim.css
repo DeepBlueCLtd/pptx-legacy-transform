@@ -15,7 +15,7 @@
  * without a manual Oxygen run, a fallback that needs no parameter is cheap.
  *
  * `.wh_footer` is Oxygen's own footer only. The protective-marking bar below it
- * is `.wh_footer_protection` (theme/oxygen-protection/), a different class
+ * is `.wh_footer_protection` (docs/oxygen-protection.md), a different class
  * token, so it is untouched - and protection.css loads last regardless.
  */
 

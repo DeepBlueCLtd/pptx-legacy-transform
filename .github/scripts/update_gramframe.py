@@ -14,8 +14,8 @@ that matter more than the convenience:
     published this morning cannot satisfy that, and the operator's ``.sha256``
     stops meaning anything.
   * **Reviewedness.** The suite treats the bundle as an opaque file (presence
-    and copy-identity only; GramFrame has its own tests), but our theme
-    overlays do not: ``theme/gram-fill-width/`` overrides the inline sizes the
+    and copy-identity only; GramFrame has its own tests), but our publishing
+    template does not: its ``resources/gram-fill-width.css`` overrides the inline sizes the
     bundle writes onto ``.gram-frame-container`` / ``svg.gram-frame-svg``, and
     ``tests/test_theme_gram_fill_width.py`` pins the nav above the bundle's
     z-index ceiling as a hard-coded constant.  A release that moved either
@@ -72,7 +72,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # live demo in the gh-pages deck; no test covers it, which is exactly why it
 # belongs here rather than in someone's memory.
 COPIES = (
-    REPO_ROOT / "theme" / "gramframe-oxygen" / "resources",
+    REPO_ROOT / "theme" / "pptx-transform" / "resources",
     REPO_ROOT / "scripts" / "vendor" / "gramframe",
     REPO_ROOT / "presentation" / "assets" / "embeds",
 )

@@ -1,16 +1,12 @@
 """Contract for the full-width gram overlay.
 
-``theme/gram-fill-width/`` makes each gram consume the width its column
+``theme/pptx-transform/resources/gram-fill-width.css`` (rationale in
+``theme/pptx-transform/docs/gram-fill-width.md``) makes each gram consume the width its column
 offers, instead of rendering at the spectrogram's natural size and leaving a
 band of whitespace either side.  It is verified against the real Oxygen
 output — see ``theme/sync.py`` — since that is the only renderer it targets.  It does that by overriding the inline sizes
 GramFrame writes onto its own elements, which puts two easily-lost details
 under test here.
-
-Byte-identity between the overlay and the copy inside
-``theme/pptx-transform/`` is *not* checked here — ``test_package_release.py``
-already discovers and guards every template payload.  What that test cannot
-see is whether the CSS still says the thing it has to say.
 
 Standard library only, per the air-gapped test contract.
 """
@@ -21,7 +17,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-OVERLAY = REPO_ROOT / "theme" / "gram-fill-width" / "resources" / "gram-fill-width.css"
+OVERLAY = REPO_ROOT / "theme" / "pptx-transform" / "resources" / "gram-fill-width.css"
 TEMPLATE_OPT = REPO_ROOT / "theme" / "pptx-transform" / "pptx-transform.opt"
 
 # The gramframe bundle's own styles top out here; anything meant to float OVER
@@ -74,7 +70,7 @@ class GramFillWidthTests(unittest.TestCase):
         scrolls under it, so a tie with the bundle's top layer would let the
         gram paint over the links on some pages and not others.
         """
-        nav = REPO_ROOT / "theme" / "gram-nav-bar" / "resources" / "gram-nav.css"
+        nav = REPO_ROOT / "theme" / "pptx-transform" / "resources" / "gram-nav.css"
         found = [
             int(v) for v in re.findall(r"z-index:\s*(\d+)",
                                        _rules(nav.read_text(encoding="utf-8")))

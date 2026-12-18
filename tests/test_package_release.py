@@ -2,7 +2,7 @@
 
 Guards the air-gap transfer artifact built by
 .github/scripts/package_release.py: the archive carries the Oxygen template
-and overlays (theme/), the common pages (static/) and README.md - no Python,
+(theme/), the common pages (static/) and README.md - no Python,
 since the generation pipeline was retired - and is byte-identical when
 rebuilt.
 """
@@ -44,59 +44,40 @@ class PackageReleaseTests(unittest.TestCase):
         self.assertIn("theme/pptx-transform/pptx-transform.opt", names)
         self.assertIn("static/welcome.dita", names)
         self.assertIn("static/security.dita", names)
-        # The Oxygen GramFrame overlay travels under theme/ so the production
-        # publisher on the air-gapped box can render interactive grams.
-        self.assertIn(
-            "theme/gramframe-oxygen/resources/gramframe.bundle.js", names)
-        self.assertIn(
-            "theme/gramframe-oxygen/page-templates-fragments/libraries/gramframe.xml",
-            names)
-        # The dark-mode overlay travels the same way: the operator installs it
-        # into the Oxygen template so the production publish is dark with no
-        # theme picker (issue #173).
-        self.assertIn("theme/oxygen-dark-mode/resources/dark-mode.js", names)
-        self.assertIn("theme/oxygen-dark-mode/resources/dark-mode.css", names)
-        self.assertIn(
-            "theme/oxygen-dark-mode/page-templates-fragments/libraries/dark-mode.xml",
-            names)
-        # The protective-marking overlay must reach the target too: without it
-        # the operator's Oxygen publish is unmarked (issue #175).
-        self.assertIn("theme/oxygen-protection/resources/protection.css", names)
-        self.assertIn("theme/oxygen-protection/xslt/inc/customProtection.xsl", names)
-        for fragment in ("protection-header.xml", "protection-footer.xml"):
-            self.assertIn(
-                "theme/oxygen-protection/page-templates-fragments/" + fragment,
-                names)
-        # ...as must the search-flag half of the same XSLT plumbing (issue #178).
-        self.assertIn("theme/oxygen-hide-search/xslt/inc/customSearchFlag.xsl", names)
-        self.assertIn(
-            "theme/oxygen-hide-search/page-templates-fragments/search-flag.xml",
-            names)
-        # The gram navigation bar is three files, not one: the stylesheet is
-        # inert without the script that moves the links into the toolbar and
-        # stamps the classes it keys off, and the script never loads without
-        # the fragment (issue #179).
-        self.assertIn("theme/gram-nav-bar/resources/gram-nav.css", names)
-        self.assertIn("theme/gram-nav-bar/resources/gram-nav.js", names)
-        self.assertIn(
-            "theme/gram-nav-bar/page-templates-fragments/libraries/gram-nav.xml",
-            names)
-        # Same three-file shape for the in-header search box: the stylesheet
-        # only ever matches once the script has moved the band and stamped the
-        # header, and the script never loads without the fragment.
-        self.assertIn("theme/search-in-header/resources/search-in-header.css", names)
-        self.assertIn("theme/search-in-header/resources/search-in-header.js", names)
-        self.assertIn(
-            "theme/search-in-header/page-templates-fragments/libraries/"
-            "search-in-header.xml",
-            names)
-        # The .glc launcher (issue #199): its page script travels with the
-        # template, and its per-PC handler install files travel beside it.
-        self.assertIn("theme/glc-launch/resources/glc-launch.js", names)
-        self.assertIn("theme/glc-launch/client/glc-launch.ps1", names)
-        self.assertIn("theme/glc-launch/client/glc-protocol.reg", names)
-        self.assertIn(
-            "theme/oxygen-logo/resources/images/corporate-logo.png", names)
+        # The template travels whole, every concern wired in: GramFrame (#181),
+        # dark mode (#173), the protective marking (#175), the search flag
+        # (#178), the gram nav bar (#179), the in-header search box and the
+        # .glc launcher (#199). Spot-check one file of each, so a template
+        # that lost one (rather than the whole folder) still fails here.
+        template = "theme/pptx-transform/"
+        for rel in (
+            "resources/gramframe.bundle.js",
+            "page-templates-fragments/libraries/gramframe.xml",
+            "resources/dark-mode.js",
+            "page-templates-fragments/libraries/dark-mode.xml",
+            "resources/protection.css",
+            "xslt/inc/customProtection.xsl",
+            "page-templates-fragments/protection-header.xml",
+            "page-templates-fragments/protection-footer.xml",
+            "xslt/inc/customSearchFlag.xsl",
+            "page-templates-fragments/search-flag.xml",
+            "resources/gram-nav.js",
+            "page-templates-fragments/libraries/gram-nav.xml",
+            "resources/search-in-header.js",
+            "page-templates-fragments/libraries/search-in-header.xml",
+            "resources/glc-launch.js",
+            "resources/images/corporate-logo.png",
+        ):
+            self.assertIn(template + rel, names)
+        # The per-concern design notes ship with the template (issue #195):
+        # they are the only record on the target of why each piece is there.
+        self.assertIn(template + "docs/oxygen-protection.md", names)
+        self.assertIn(template + "docs/gramframe-oxygen.md", names)
+        # The .glc launcher's per-PC handler install files travel beside the
+        # template, not inside it: they are installed on student PCs, never
+        # deployed into a WebHelp build.
+        self.assertIn("theme/glc-client/glc-launch.ps1", names)
+        self.assertIn("theme/glc-client/glc-protocol.reg", names)
         self.assertIn("README.md", names)
 
     def test_archive_carries_only_deliverables(self):
@@ -116,65 +97,18 @@ class PackageReleaseTests(unittest.TestCase):
         self.assertNotIn("theme/sync.py", names)
 
     def test_theme_bundle_matches_vendored_bundle(self):
-        # The GramFrame bundle the overlay ships must stay byte-identical to the
+        # The GramFrame bundle the template ships must stay byte-identical to the
         # one publish_html.py vendors, so the production publish and the dev
         # preview render grams the same way.
         vendored = REPO_ROOT / "scripts" / "vendor" / "gramframe" / "gramframe.bundle.js"
-        overlay = (REPO_ROOT / "theme" / "gramframe-oxygen" / "resources"
+        overlay = (REPO_ROOT / "theme" / "pptx-transform" / "resources"
                    / "gramframe.bundle.js")
         self.assertTrue(vendored.is_file(), "vendored GramFrame bundle missing")
-        self.assertTrue(overlay.is_file(), "overlay GramFrame bundle missing")
+        self.assertTrue(overlay.is_file(), "template GramFrame bundle missing")
         self.assertEqual(
             vendored.read_bytes(), overlay.read_bytes(),
             "theme/ GramFrame bundle has drifted from scripts/vendor/gramframe/; "
             "update both copies (and their VERSION files) together")
-
-    def test_publishing_template_payloads_match_their_overlays(self):
-        # pptx-transform is a *wired* template: it carries a verbatim copy of
-        # each overlay's payload rather than referencing it, because Oxygen
-        # needs the files inside the template folder. Every copy is therefore a
-        # drift point — and an overlay bumped on its own (a GramFrame upgrade, a
-        # renamed marker class) silently leaves the template stale and wrong.
-        #
-        # Rather than list the payloads, discover them: any file under
-        # pptx-transform/ whose name matches exactly one file in a sibling
-        # overlay folder must be byte-identical to it. New overlays are then
-        # covered the moment they are wired in, with no test edit.
-        template = REPO_ROOT / "theme" / "pptx-transform"
-        self.assertTrue(template.is_dir(), "pptx-transform template missing")
-
-        sources = {}
-        for overlay in sorted(REPO_ROOT.glob("theme/*")):
-            if not overlay.is_dir() or overlay.name == "pptx-transform":
-                continue
-            for src in overlay.rglob("*"):
-                if src.is_file() and src.name != "README.md":
-                    sources.setdefault(src.name, []).append(src)
-
-        checked = 0
-        for copy in sorted(template.rglob("*")):
-            if not copy.is_file():
-                continue
-            candidates = sources.get(copy.name)
-            # Ambiguous or absent (VERSION lives in several overlays; the stock
-            # Oxygen files have no overlay counterpart) — nothing to compare.
-            if not candidates or len(candidates) > 1:
-                continue
-            src = candidates[0]
-            checked += 1
-            with self.subTest(payload=copy.name):
-                self.assertEqual(
-                    src.read_bytes(), copy.read_bytes(),
-                    f"{copy.relative_to(REPO_ROOT)} has drifted from "
-                    f"{src.relative_to(REPO_ROOT)}; re-copy it so the template "
-                    "publishes what the overlay actually specifies")
-        # Guard the guard: if the discovery ever matches nothing, this test
-        # would pass vacuously while every payload silently rots.
-        self.assertGreaterEqual(
-            checked, 5,
-            "expected to check at least the GramFrame bundle, hide-search, "
-            f"gram-nav (css + js + fragment) and dark-mode payloads; "
-            f"checked {checked}")
 
     def test_publishing_template_wires_the_overlays(self):
         # pptx-transform is the template the operator actually publishes with,
