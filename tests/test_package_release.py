@@ -1,9 +1,10 @@
 """Packaging contract for the GitHub-release deliverable zip.
 
 Guards the air-gap transfer artifact built by
-.github/scripts/package_release.py: the archive mirrors the target layout
-(root scripts under scripts/, static/ and the loose operator files at the
-root), carries nothing dev-host-only, and is byte-identical when rebuilt.
+.github/scripts/package_release.py: the archive carries the Oxygen template
+and overlays (theme/), the common pages (static/) and README.md - no Python,
+since the generation pipeline was retired - and is byte-identical when
+rebuilt.
 """
 from __future__ import annotations
 
@@ -40,14 +41,7 @@ class PackageReleaseTests(unittest.TestCase):
     def test_archive_mirrors_target_layout(self):
         with zipfile.ZipFile(self._build("layout.zip")) as archive:
             names = set(archive.namelist())
-        for canonical in (
-            "deduplicate_csv.py",
-            "extract_to_csv.py",
-            "generate_dita.py",
-            "introspect_pptx.py",
-            "publish_html.py",
-        ):
-            self.assertIn("scripts/" + canonical, names)
+        self.assertIn("theme/pptx-transform/pptx-transform.opt", names)
         self.assertIn("static/welcome.dita", names)
         self.assertIn("static/security.dita", names)
         # The Oxygen GramFrame overlay travels under theme/ so the production
@@ -103,48 +97,23 @@ class PackageReleaseTests(unittest.TestCase):
         self.assertIn("theme/glc-launch/client/glc-protocol.reg", names)
         self.assertIn(
             "theme/oxygen-logo/resources/images/corporate-logo.png", names)
-        self.assertIn("stock.wav", names)
-        self.assertIn("requirements.txt", names)
         self.assertIn("README.md", names)
-        # The wrapper templates (and the pipeline.py orchestrator) ship under
-        # wrappers/, so an extract-over-ROOT\ upgrade delivers a new wrapper
-        # without clobbering the operator's tuned root-level copies.
-        for wrapper in ("extract.py", "dedupe.py", "write.py", "publish.py",
-                        "introspect.py", "snapshot.py", "pipeline.py"):
-            self.assertIn("wrappers/" + wrapper, names)
 
     def test_archive_carries_only_deliverables(self):
         with zipfile.ZipFile(self._build("only.zip")) as archive:
             names = archive.namelist()
         for name in names:
             allowed = (
-                name.startswith("scripts/")
-                or name.startswith("static/")
+                name.startswith("static/")
                 or name.startswith("theme/")
-                or name.startswith("wrappers/")
                 or name in self.module.ROOT_FILES
             )
             self.assertTrue(allowed, f"unexpected archive entry: {name}")
-        self.assertNotIn("run_pipeline.bat", names)
-        # Dev-only mock tooling stays out of the deliverable.
-        self.assertNotIn("scripts/generate_mock_analysis_sheet.py", names)
-        # theme/ ships the overlays the operator installs, but not the
-        # dev-host design-loop tooling that sits at its root.
+        # No Python reaches the target: the generator is retired and the
+        # dev-host design-loop tooling at theme/'s root stays behind.
+        self.assertFalse([n for n in names if n.endswith(".py")],
+                         "no Python may ship in the release")
         self.assertNotIn("theme/sync.py", names)
-        self.assertFalse([n for n in names
-                          if n.startswith("theme/") and n.endswith(".py")],
-                         "theme/ python tooling must not ship")
-        # The wrappers ship under wrappers/, never at the archive root, so an
-        # extract-over-ROOT\ upgrade can't overwrite the operator's tuned copies.
-        for wrapper in ("extract.py", "dedupe.py", "write.py",
-                        "publish.py", "introspect.py", "snapshot.py",
-                        "pipeline.py"):
-            self.assertNotIn(wrapper, names)
-            self.assertNotIn("scripts/" + wrapper, names)
-        # vendor assets sit beside publish_html.py in the repo but are
-        # not part of the archive contract.
-        self.assertFalse(any(n.startswith("scripts/vendor/") for n in names),
-                         "vendor assets must not ship in the archive")
 
     def test_theme_bundle_matches_vendored_bundle(self):
         # The GramFrame bundle the overlay ships must stay byte-identical to the
@@ -488,10 +457,12 @@ class PackageReleaseTests(unittest.TestCase):
         self.assertIn("body:has(.wh-edition-instructor) .seven-questions",
                       live_student_only)
         self.assertNotIn("wh-search-", live_student_only)
-        # ...and the hook it hides by is the outputclass the generator emits.
-        generator = (REPO_ROOT / "scripts" / "generate_dita.py").read_text(
-            encoding="utf-8")
-        self.assertIn('"outputclass": "seven-questions"', generator)
+        # ...and the hook it hides by is an outputclass the committed DITA
+        # actually carries.
+        self.assertTrue(
+            any('outputclass="seven-questions"' in t.read_text(encoding="utf-8")
+                for t in (REPO_ROOT / "dita").rglob("gram_*.dita")),
+            "no committed gram topic carries outputclass=\"seven-questions\"")
         live_hide_css = re.sub(r"/\*.*?\*/", "", hide_css, flags=re.DOTALL)
         self.assertIn("wh-search-hidden", live_hide_css)
         self.assertNotIn(

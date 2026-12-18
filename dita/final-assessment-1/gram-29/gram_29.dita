@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic PUBLIC "-//OASIS//DTD DITA Topic//EN" "topic.dtd">
+<topic id="gram_29">
+  <title>Gram 29<ph audience="-trainee" outputclass="vessel-name"> - Imperial-class contact bearing 080, codename Gandalf</ph></title>
+  <body>
+    <p audience="-trainee" outputclass="gf-persistent" />
+    <section id="analysis-sheet" audience="-trainee" outputclass="analysis-sheet">
+      <title>Analysis Sheet</title>
+      <image href="analysis-sheet.png" placement="break" align="center" />
+    </section>
+    <section id="seven-questions" audience="student-only" outputclass="seven-questions">
+      <title>7 Questions</title>
+      <image href="../7_questions.png" placement="break" align="center" />
+    </section>
+    <section id="wav-1" outputclass="wav-stage">
+      <title>WAV 1</title>
+      <p>
+        <xref href="lofar-1-loop-2.glc" format="glc" scope="local">WAV 1</xref>
+        <data name="companion-audio" href="lofar-1-loop-2.wav" format="wav" scope="local" />
+      </p>
+    </section>
+    <p outputclass="gram-nav">
+      <xref audience="student-only" href="#gram_29/seven-questions">7 Questions</xref>
+      <xref href="#gram_29/wav-1">WAV 1</xref>
+      <xref audience="-trainee" href="#gram_29/analysis-sheet">Analysis Sheet</xref>
+    </p>
+  </body>
+</topic>

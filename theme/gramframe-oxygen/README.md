@@ -8,7 +8,7 @@ Fi3ldMan-derived one).
 
 ## What it does
 
-`generate_dita.py` emits every spectrogram as a `<table outputclass="gram-config">`
+Every spectrogram in the DITA is a `<table outputclass="gram-config">`
 carrying the four parameter rows GramFrame expects. Oxygen passes `outputclass`
 through to the HTML `@class`, so the published page has `<table class="gram-config">`.
 Loading **`gramframe.bundle.js`** on that page upgrades each gram into an

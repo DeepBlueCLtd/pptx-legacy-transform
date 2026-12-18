@@ -1,9 +1,9 @@
 # `static/` — common pages for every publication
 
-`generate_dita.py` copies this whole tree into **each** publication folder
-under the DITA output root and references the top-level `*.dita` files as the
-**first entries** on every generated ditamap — before the **Grams** navigation
-folder that now holds the per-gram topics. The result: every published edition
+This is the master copy of the shared pages. **Each** publication folder under
+`dita/` carries its own copy, and every ditamap references the top-level
+`*.dita` files as its **first entries** — before the weeks (`main`) or the
+**Grams** navigation folder (the progress tests). The result: every published edition
 opens with the same shared pages and a compact top-level nav
 (**Welcome · Security · Grams**) instead of one nav entry per gram.
 
@@ -25,10 +25,10 @@ Conventions:
 - **Edit in Oxygen** like any DITA topic. The files carry the OASIS DOCTYPE so
   Oxygen recognises them.
 
-Override the location with `generate_dita.py --static-root <dir>` (default
-`static/`). If the folder is missing, generation still succeeds — the ditamaps
-simply carry no shared pages (a logged warning), consistent with the
-"missing assets dangle, they don't crash" invariant.
+**After an edit here, copy the change into every `dita/<pub>/`.** The
+retired generator used to do that copy; it is now a manual step. The
+duplication is deliberate: Oxygen publishes each ditamap on its own, so each
+publication folder must be self-contained.
 
 > The content here is **mock development material** — replace `welcome.dita`
 > and `security.dita` with the real pages before delivery.

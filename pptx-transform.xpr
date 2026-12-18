@@ -10,7 +10,30 @@
                         <scenarioAssociation-array>
                             <scenarioAssociation>
                                 <field name="url">
-                                    <String>dita/main/main.ditamap</String>
+                                    <String>dita/progress-test-4/progress-test-4.ditamap</String>
+                                </field>
+                                <field name="scenarioIds">
+                                    <list>
+                                        <String>pptx transform - 2026 - instructor</String>
+                                        <String>pptx transform - 2026 - student</String>
+                                    </list>
+                                </field>
+                                <field name="scenarioTypes">
+                                    <list>
+                                        <String>DITAMAP</String>
+                                        <String>DITAMAP</String>
+                                    </list>
+                                </field>
+                                <field name="scenarioStorageLocations">
+                                    <list>
+                                        <Byte>2</Byte>
+                                        <Byte>2</Byte>
+                                    </list>
+                                </field>
+                            </scenarioAssociation>
+                            <scenarioAssociation>
+                                <field name="url">
+                                    <String>dita/progress-test-3/progress-test-3.ditamap</String>
                                 </field>
                                 <field name="scenarioIds">
                                     <list>
@@ -34,6 +57,75 @@
                             <scenarioAssociation>
                                 <field name="url">
                                     <String>dita/progress-test-2/progress-test-2.ditamap</String>
+                                </field>
+                                <field name="scenarioIds">
+                                    <list>
+                                        <String>pptx transform - 2026 - instructor</String>
+                                        <String>pptx transform - 2026 - student</String>
+                                    </list>
+                                </field>
+                                <field name="scenarioTypes">
+                                    <list>
+                                        <String>DITAMAP</String>
+                                        <String>DITAMAP</String>
+                                    </list>
+                                </field>
+                                <field name="scenarioStorageLocations">
+                                    <list>
+                                        <Byte>2</Byte>
+                                        <Byte>2</Byte>
+                                    </list>
+                                </field>
+                            </scenarioAssociation>
+                            <scenarioAssociation>
+                                <field name="url">
+                                    <String>dita/progress-test-1/progress-test-1.ditamap</String>
+                                </field>
+                                <field name="scenarioIds">
+                                    <list>
+                                        <String>pptx transform - 2026 - instructor</String>
+                                        <String>pptx transform - 2026 - student</String>
+                                    </list>
+                                </field>
+                                <field name="scenarioTypes">
+                                    <list>
+                                        <String>DITAMAP</String>
+                                        <String>DITAMAP</String>
+                                    </list>
+                                </field>
+                                <field name="scenarioStorageLocations">
+                                    <list>
+                                        <Byte>2</Byte>
+                                        <Byte>2</Byte>
+                                    </list>
+                                </field>
+                            </scenarioAssociation>
+                            <scenarioAssociation>
+                                <field name="url">
+                                    <String>dita/main/main.ditamap</String>
+                                </field>
+                                <field name="scenarioIds">
+                                    <list>
+                                        <String>pptx transform - 2026 - instructor</String>
+                                        <String>pptx transform - 2026 - student</String>
+                                    </list>
+                                </field>
+                                <field name="scenarioTypes">
+                                    <list>
+                                        <String>DITAMAP</String>
+                                        <String>DITAMAP</String>
+                                    </list>
+                                </field>
+                                <field name="scenarioStorageLocations">
+                                    <list>
+                                        <Byte>2</Byte>
+                                        <Byte>2</Byte>
+                                    </list>
+                                </field>
+                            </scenarioAssociation>
+                            <scenarioAssociation>
+                                <field name="url">
+                                    <String>dita/final-assessment-1/final-assessment-1.ditamap</String>
                                 </field>
                                 <field name="scenarioIds">
                                     <list>
@@ -116,7 +208,7 @@
                                     <String>${cfd}</String>
                                 </field>
                                 <field name="outputDir">
-                                    <String>${pd}/demo/oxygen-sample/published/instructor/${cfn}</String>
+                                    <String>${cfd}/../../published/instructor/${cfn}</String>
                                 </field>
                                 <field name="tempDir">
                                     <String>${pd}/temp/instructor</String>
@@ -392,7 +484,7 @@
                                     <String>${cfd}</String>
                                 </field>
                                 <field name="outputDir">
-                                    <String>${pd}/demo/oxygen-sample/published/student/${cfn}</String>
+                                    <String>${cfd}/../../published/student/${cfn}</String>
                                 </field>
                                 <field name="tempDir">
                                     <String>${pd}/temp/student</String>

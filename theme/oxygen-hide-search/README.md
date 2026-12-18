@@ -41,7 +41,7 @@ generated the filename is no longer ours.
 
 Reading the file and asking whether it excludes `audience="-trainee"` is immune
 to both, and says exactly what is meant: *this is the pass with the instructor
-content taken out*. `-trainee` is the token `generate_dita.py` stamps and
+content taken out*. `-trainee` is the token the DITA's instructor-only content carries and
 `trainee.ditaval` excludes — a pipeline constant, not an operator choice.
 
 ### Why the instructor marker is emitted too
@@ -85,8 +85,8 @@ This overlay used to infer the edition from the **page content**:
 body:not(:has(.gf-persistent)) #searchForm { display: none !important; }
 ```
 
-`generate_dita.py` stamps a hidden, instructor-only `<p class="gf-persistent">`
-(carrying `audience="-trainee"`) onto every **topic**; the trainee DITAVAL
+Every topic carries a hidden, instructor-only `<p class="gf-persistent">`
+(with `audience="-trainee"`); the trainee DITAVAL
 strips it, so marker-present meant instructor and marker-absent meant student.
 
 **That inference only holds on pages built from a topic.** Oxygen builds
@@ -142,7 +142,7 @@ input widget on every generated page (welcome/index, topic, and the
 search-results page), so one rule covers all of them.
 
 `hide-search.css` also keeps `.gf-persistent { display: none }`. That marker no
-longer drives anything here, but `generate_dita.py` still stamps it and the
+longer drives anything here, but the committed topics still carry it and the
 empty paragraph must never show.
 
 ## Why not a stock parameter

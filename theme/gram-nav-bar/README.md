@@ -13,8 +13,8 @@ overlay).
 
 ## What it does
 
-`generate_dita.py` emits one `<p outputclass="gram-nav">` on every gram page
-(`_append_gram_nav_panel`). Oxygen passes `outputclass` through to the HTML
+Every gram topic carries one `<p outputclass="gram-nav">` (emitted by the
+retired generator's `_append_gram_nav_panel`). Oxygen passes `outputclass` through to the HTML
 `@class`, so the published page carries `<p class="gram-nav">` holding one
 in-page link per content section, **in page order**. Which entries survive is
 decided at **build time** by the DITAVAL profiles, not by this overlay:

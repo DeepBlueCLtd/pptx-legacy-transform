@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic PUBLIC "-//OASIS//DTD DITA Topic//EN" "topic.dtd">
+<topic id="gram_21">
+  <title>Gram 21<ph audience="-trainee" outputclass="vessel-name"> - Akira-class contact bearing 296, codename Bespin</ph></title>
+  <body>
+    <p audience="-trainee" outputclass="gf-persistent" />
+    <section id="analysis-sheet" audience="-trainee" outputclass="analysis-sheet">
+      <title>Analysis Sheet</title>
+      <image href="analysis-sheet.png" placement="break" align="center" />
+    </section>
+    <section id="seven-questions" audience="student-only" outputclass="seven-questions">
+      <title>7 Questions</title>
+      <image href="../7_questions.png" placement="break" align="center" />
+    </section>
+    <section id="wav-1" outputclass="wav-stage">
+      <title>WAV 1</title>
+      <p>
+        <xref href="lofar-1-i.glc" format="glc" scope="local">WAV 1</xref>
+        <data name="companion-audio" href="lofar-1-i.wav" format="wav" scope="local" />
+      </p>
+    </section>
+    <p outputclass="gram-nav">
+      <xref audience="student-only" href="#gram_21/seven-questions">7 Questions</xref>
+      <xref href="#gram_21/wav-1">WAV 1</xref>
+      <xref audience="-trainee" href="#gram_21/analysis-sheet">Analysis Sheet</xref>
+    </p>
+  </body>
+</topic>

@@ -40,10 +40,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
-
-      - name: Install Python dependencies
-        run: pip install -r requirements.txt
 
       - name: Set up Java (for DITA-OT)
         uses: actions/setup-java@v4
@@ -68,22 +64,9 @@ jobs:
           rm dita-ot.zip
           chmod +x "dita-ot-${DITA_OT_VERSION}/bin/dita"
 
-      # source.csv is a pipeline intermediate, not committed; regenerate it
-      # from the committed mock corpus (same path the web/regenerate jobs use).
-      - name: Build html/ from the mock corpus
+      - name: Render html/ from the committed dita/
         run: |
           set -euo pipefail
-          # Demon demo (issue #151): regenerate the demon.glc markers from the
-          # committed incoming fixture rather than committing tool output into
-          # source/. ingest --apply copies the demon images into their source
-          # gram folders and writes demon.glc / demon-2.glc, so the preview
-          # exercises the real prep flow and the markers are provably
-          # reproducible. Idempotent; only mutates the ephemeral CI checkout.
-          python scripts/ingest_gram_images.py \
-            --incoming-root demo/demon-incoming --source-root source/ --apply
-          python scripts/extract_to_csv.py --input-root source/ --out source.csv
-          python scripts/deduplicate_csv.py --csv source.csv --image-root source/ --out source.dedup.csv
-          python scripts/generate_dita.py --csv source.dedup.csv --out dita/ --image-root source/
           export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           python scripts/publish_html.py --dita-ot "dita-ot-${DITA_OT_VERSION}"
 
@@ -107,9 +90,13 @@ jobs:
           # what makes it worth serving: it is the design surface theme/ work
           # is tuned against, and this is the only way to review a theme change
           # in a browser from the PR.
-          if [ -d demo/oxygen-sample/published ]; then
+          if [ -d published ]; then
             mkdir -p "$dest/oxygen"
-            cp -R demo/oxygen-sample/published/. "$dest/oxygen/"
+            cp -R published/. "$dest/oxygen/"
+          fi
+          if [ -d demo/oxygen-sample/published ]; then
+            mkdir -p "$dest/oxygen/sample"
+            cp -R demo/oxygen-sample/published/. "$dest/oxygen/sample/"
           fi
 
       - name: Commit and push preview
@@ -142,7 +129,7 @@ jobs:
           marker="<!-- pr-preview -->"
           body=$(printf '%s\n' \
             "$marker" \
-            "📄 **DITA-OT preview** — full corpus, rebuilt from \`source/\` on every push:" \
+            "📄 **DITA-OT preview** — full corpus, rendered from the committed \`dita/\` on every push:" \
             "" \
             "- **Landing page:** ${url}" \
             "- Instructor edition: ${url}instructor/" \
@@ -150,12 +137,12 @@ jobs:
             "" \
             "It carries **no stylesheet** — that is deliberate. It is here to check content, filtering and structure." \
             "" \
-            "🎨 **Oxygen sample** — the design surface, and the only place theme changes are visible:" \
+            "🎨 **Oxygen builds** — the design surface, and the only place theme changes are visible:" \
             "" \
-            "- Instructor edition: ${url}oxygen/instructor/" \
-            "- Student edition: ${url}oxygen/student/" \
+            "- All publications: ${url}oxygen/" \
+            "- Nine-page template sample: ${url}oxygen/sample/" \
             "" \
-            "Nine gram pages from \`demo/oxygen-sample/\`, served from the **committed** build — Oxygen is a licensed desktop publisher and cannot run on the runner. It only moves when someone republishes by hand and commits, so on a PR that changes \`theme/\` but not that tree, this shows the *old* design." \
+            "Served from the **committed** builds (\`published/\`, \`demo/oxygen-sample/published/\`) — Oxygen is a licensed desktop publisher and cannot run on the runner. They only move when someone republishes by hand and commits, so on a PR that changes \`theme/\` but not those trees, this shows the *old* design." \
             "" \
             "_Rebuilt on every push to this PR; removed when the PR closes. (May take a minute for GitHub Pages to refresh.)_")
           existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" \

@@ -1,0 +1,19 @@
+AAAC pipeline - pptx-transform publishing template
+==================================================
+
+Version:        (unreleased)
+Source commit:  (working tree)
+
+This copy was taken from a working tree rather than from a release, so it
+carries no version number.
+
+Released copies have this file rewritten by the release packager with the
+real version, tag and source commit. Download one from the repository's
+releases page if you need a traceable copy.
+
+Oxygen copies this file into every published output, at
+  oxygen-webhelp/template/resources/template-version.txt
+so the release a publication was built with can be read off the published
+output itself.
+
+See README.md, "Getting pipeline updates onto the target".

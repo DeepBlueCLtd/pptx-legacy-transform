@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic PUBLIC "-//OASIS//DTD DITA Topic//EN" "topic.dtd">
+<topic id="gram_51">
+  <title>Gram 51<ph audience="-trainee" outputclass="vessel-name"> - FR Defiant-class, Category 2, Cardassia</ph></title>
+  <body>
+    <p audience="-trainee" outputclass="gf-persistent" />
+    <section id="analysis-sheet" audience="-trainee" outputclass="analysis-sheet">
+      <title>Analysis Sheet</title>
+      <image href="analysis.png" placement="break" align="center" />
+    </section>
+    <section id="seven-questions" audience="student-only" outputclass="seven-questions">
+      <title>7 Questions</title>
+      <image href="../../7_questions.png" placement="break" align="center" />
+    </section>
+    <section id="lofar-1" outputclass="lofar-stage">
+      <title>Lofar 1</title>
+      <table outputclass="gram-config">
+        <tgroup cols="2">
+          <colspec colname="c1" colnum="1" />
+          <colspec colname="c2" colnum="2" />
+          <tbody>
+            <row>
+              <entry namest="c1" nameend="c2">
+                <image href="lofar-1-i.png" placement="break" align="center" />
+              </entry>
+            </row>
+            <row>
+              <entry>time-start</entry>
+              <entry>0</entry>
+            </row>
+            <row>
+              <entry>time-end</entry>
+              <entry>156</entry>
+            </row>
+            <row>
+              <entry>freq-start</entry>
+              <entry>0</entry>
+            </row>
+            <row>
+              <entry>freq-end</entry>
+              <entry>100</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+    <section id="lofar-2" outputclass="lofar-stage">
+      <title>Lofar 2</title>
+      <table outputclass="gram-config">
+        <tgroup cols="2">
+          <colspec colname="c1" colnum="1" />
+          <colspec colname="c2" colnum="2" />
+          <tbody>
+            <row>
+              <entry namest="c1" nameend="c2">
+                <image href="lofar-2.png" placement="break" align="center" />
+              </entry>
+            </row>
+            <row>
+              <entry>time-start</entry>
+              <entry>0</entry>
+            </row>
+            <row>
+              <entry>time-end</entry>
+              <entry>156</entry>
+            </row>
+            <row>
+              <entry>freq-start</entry>
+              <entry>0</entry>
+            </row>
+            <row>
+              <entry>freq-end</entry>
+              <entry>800</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+    <section id="wav-1" outputclass="wav-stage">
+      <title>WAV 1</title>
+      <p>
+        <xref href="lofar-3-a.glc" format="glc" scope="local">WAV 1</xref>
+        <data name="companion-audio" href="lofar-3-a.wav" format="wav" scope="local" />
+      </p>
+    </section>
+    <p outputclass="gram-nav">
+      <xref audience="student-only" href="#gram_51/seven-questions">7 Questions</xref>
+      <xref href="#gram_51/lofar-1">Lofar 1</xref>
+      <xref href="#gram_51/lofar-2">Lofar 2</xref>
+      <xref href="#gram_51/wav-1">WAV 1</xref>
+      <xref audience="-trainee" href="#gram_51/analysis-sheet">Analysis Sheet</xref>
+    </p>
+  </body>
+</topic>
