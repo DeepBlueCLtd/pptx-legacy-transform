@@ -55,16 +55,22 @@ Notes for the administrator:
   testing on one PC first. Otherwise students tick *Always allow* once — Edge
   does offer it for a `file://` page (trial, 2026-10-30).
 - **Association.** The handler opens the `.glc` exactly as a double-click in
-  Explorer does, so it relies on `.glc` opening with the replay tool. That is
-  **not** managed centrally, by decision: users re-associate `.glc` themselves
-  after a system update or rebuild, as normal working practice. Until they do,
-  a click shows Windows' "How do you want to open this?" dialog; picking the
-  replay tool there fixes it for later clicks. The choice is per-user and is
-  stored as Explorer's `UserChoice`, so `assoc .glc` reports nothing even when
-  it works. Anyone associating `.glc` by hand instead must use a ProgID that is
-  **not** `glc` — `Classes\glc` is the URL-scheme key above, and a `.glc=glc`
-  association would collide with it ([client/TRIAL.md](client/TRIAL.md),
-  setup step 1).
+  Explorer does, so it relies on `.glc` opening with the replay tool. The aim
+  is a **central, per-machine fix** rather than each user re-associating
+  `.glc` after every system update or rebuild:
+  register the replay tool's ProgID machine-wide
+  (`HKLM\SOFTWARE\Classes\ReplayTool.glc\shell\open\command` =
+  `"<replay tool>.exe" "%1"`, and `HKLM\SOFTWARE\Classes\.glc` =
+  `ReplayTool.glc`), by GPP Registry items on domain PCs or a `.reg` imported
+  once as administrator on stand-alone ones. The ProgID must **not** be `glc`
+  — `Classes\glc` is the URL-scheme key above, and a `.glc=glc` association
+  would collide with it. A user's own Explorer choice (`UserChoice`) overrides
+  the machine-wide default, so on domain PCs also set the default through the
+  *Set a default associations configuration file* policy. Not yet trialled.
+  Until it is in place, a click on a PC without the association shows
+  Windows' "How do you want to open this?" dialog; picking the replay tool
+  there fixes it for that user. That choice is stored as `UserChoice`, so
+  `assoc .glc` reports nothing even when it works.
 - **Check.** Open a WAV gram page from the mapped drive and click **WAV N**.
   If the script is blocked by policy the link does nothing — use the fallback
   below.
