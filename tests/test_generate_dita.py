@@ -1250,6 +1250,23 @@ class GenerateDitaTests(unittest.TestCase):
             '<?xml version="1.0" encoding="UTF-8"?>\n'
             '<val>\n'
             '  <prop att="audience" val="-trainee" action="exclude"/>\n'
+            '  <prop att="audience" val="student-only" action="include"/>\n'
+            '</val>\n',
+        )
+
+    def test_instructor_ditaval_emitted_with_exact_bytes(self) -> None:
+        """The mirror of the trainee profile. Each names both audience
+        tokens, so neither edition's publish logs DITA-OT's "No rule for
+        audience=... was found in the DITAVAL file" for the other's."""
+        _run(self.out)
+        ditaval = self.out / "instructor.ditaval"
+        self.assertTrue(ditaval.is_file(), f"missing {ditaval}")
+        self.assertEqual(
+            ditaval.read_text(encoding="utf-8"),
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<val>\n'
+            '  <prop att="audience" val="student-only" action="exclude"/>\n'
+            '  <prop att="audience" val="-trainee" action="include"/>\n'
             '</val>\n',
         )
 
