@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Theme development loop: overlays -> template -> published build.
+"""Theme development loop: template -> published build.
 
 Dev-host-only (the packager skips ``theme/*.py``), and stdlib-only like the
 rest of the suite.
@@ -10,19 +10,21 @@ the tiles welcome page) exists in no other renderer, so a rule tuned anywhere
 else has to be re-verified here anyway.
 
 Run it with no arguments after *anything* — a stylesheet edit or a republish.
-It does three things, each idempotent:
+It does two things, each idempotent:
 
-1. Copies every overlay payload under ``theme/<overlay>/`` into the wired
-   template ``theme/pptx-transform/`` — the copies
-   ``tests/test_package_release.py`` byte-compares.
-2. Copies those on into the ``oxygen-webhelp/template/`` folder of each
-   published build — one per publication, at ``published/<edition>/<pub>/`` —
-   so a CSS or JS edit is live in the browser on a hard refresh with **no
-   republish**: Oxygen deploys these files verbatim.
-3. Normalises the per-publish stamps a fresh Oxygen publish leaves in
-   ``demo/oxygen-sample/published/`` (see ``_normalise``).  That tree is
-   committed, and without this every republish would rewrite every page and
-   bury the design change in the diff.
+1. Copies the wired template ``theme/pptx-transform/`` into the
+   ``oxygen-webhelp/template/`` folder of each published build — one per
+   publication, at ``published/<edition>/<pub>/`` — so a CSS or JS edit is
+   live in the browser on a hard refresh with **no republish**: Oxygen deploys
+   these files verbatim.
+2. Normalises the per-publish stamps a fresh Oxygen publish leaves in
+   ``published/`` and ``demo/oxygen-sample/published/`` (see
+   ``_normalise``).  Both trees are committed, and without this every
+   republish would rewrite every page and bury the design change in the diff.
+
+The template is edited in place: there are no per-concern overlay copies to
+propagate from any more (issue #195). Each concern's rationale lives in
+``theme/pptx-transform/docs/``.
 
 Republish from Oxygen (the scenarios write straight into ``published/``) only
 when the DITA or a ``.opt`` parameter changed; for CSS/JS, this is enough.
@@ -38,24 +40,17 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 THEME_ROOT = REPO_ROOT / "theme"
 TEMPLATE = THEME_ROOT / "pptx-transform"
-PUBLISHED = REPO_ROOT / "demo" / "oxygen-sample" / "published"
+# The committed Oxygen builds: every publication of dita/ at the repo root,
+# and the nine-page sample under demo/. Each pptx-transform.xpr scenario
+# writes to ${cfd}/../../published/<edition>/${cfn}, i.e. the published/
+# folder beside whichever dita/ tree the ditamap came from.
+PUBLISHED_ROOTS = (
+    REPO_ROOT / "published",
+    REPO_ROOT / "demo" / "oxygen-sample" / "published",
+)
 
 # Where Oxygen lands a publishing template's own files inside its output.
 DEPLOYED_TEMPLATE = "oxygen-webhelp/template"
-
-# Files that describe an overlay rather than being part of its payload.
-NOT_PAYLOAD = {"README.md"}
-
-# Overlay subfolders installed somewhere other than the template - e.g.
-# glc-launch/client/, the per-PC URL handler (issue #199). They ship in the
-# release zip with the rest of theme/, but never belong in the WebHelp output.
-NOT_PAYLOAD_DIRS = {"client"}
-
-# Not overlays, though they sit alongside them. __pycache__ is the one that
-# bites: importing this module (rather than running it) leaves a directory
-# here that otherwise reads as an overlay whose "payload" is a .pyc, and the
-# template dutifully receives a copy.
-NOT_OVERLAY = {"__pycache__"}
 
 # Oxygen stamps each publish with a 14-digit timestamp (cache-buster on every
 # asset href) and a generation date in the sitemap. Neither says anything about
@@ -69,21 +64,6 @@ _SUBSTITUTIONS = (
 _TEXT_SUFFIXES = {".html", ".xml", ".js", ".css", ".txt", ".properties", ".json"}
 
 
-def overlay_payloads():
-    """Yield (source, path relative to an overlay root) for every payload file."""
-    for overlay in sorted(THEME_ROOT.glob("*")):
-        if not overlay.is_dir() or overlay == TEMPLATE:
-            continue
-        if overlay.name in NOT_OVERLAY:
-            continue
-        for src in sorted(overlay.rglob("*")):
-            rel = src.relative_to(overlay)
-            if rel.parts[0] in NOT_PAYLOAD_DIRS:
-                continue
-            if src.is_file() and src.name not in NOT_PAYLOAD:
-                yield src, rel
-
-
 def _copy(src: Path, dest: Path) -> bool:
     """Copy when the bytes differ; report whether anything was written."""
     if dest.is_file() and filecmp.cmp(src, dest, shallow=False):
@@ -91,16 +71,6 @@ def _copy(src: Path, dest: Path) -> bool:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, dest)
     return True
-
-
-def sync_template() -> int:
-    """Overlay payloads -> the wired template. Returns the number written."""
-    written = 0
-    for src, rel in overlay_payloads():
-        if _copy(src, TEMPLATE / rel):
-            print(f"  template  {rel.as_posix()}")
-            written += 1
-    return written
 
 
 def published_builds():
@@ -117,11 +87,10 @@ def published_builds():
     left this matching nothing at all — and then sync.py reported "everything
     already in sync" while deploying nothing and normalising nothing.
     """
-    if not PUBLISHED.is_dir():
-        return []
     return sorted({
         deployed.parent.parent
-        for deployed in PUBLISHED.glob("**/" + DEPLOYED_TEMPLATE)
+        for root in PUBLISHED_ROOTS if root.is_dir()
+        for deployed in root.glob("**/" + DEPLOYED_TEMPLATE)
         if deployed.is_dir()
     })
 
@@ -137,7 +106,7 @@ def sync_builds() -> int:
     written = 0
     for build in published_builds():
         deployed = build / DEPLOYED_TEMPLATE
-        label = build.relative_to(PUBLISHED).as_posix()
+        label = build.relative_to(REPO_ROOT).as_posix()
         for src in sorted(TEMPLATE.rglob("*")):
             if not src.is_file():
                 continue
@@ -192,14 +161,13 @@ def normalise_builds() -> int:
 def main(argv=None) -> int:
     argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args(argv)
 
-    into_template = sync_template()
     into_builds = sync_builds()
     normalised = normalise_builds()
 
-    if not (into_template or into_builds or normalised):
+    if not (into_builds or normalised):
         print("everything already in sync")
         return 0
-    print(f"{into_template} file(s) -> template, {into_builds} -> published build(s)")
+    print(f"{into_builds} file(s) -> published build(s)")
     if into_builds:
         print("hard-refresh the browser to see it (no republish needed)")
     if normalised:

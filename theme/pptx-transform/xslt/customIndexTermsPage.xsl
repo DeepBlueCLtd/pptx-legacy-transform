@@ -13,8 +13,8 @@
     extension points import the same pair of includes, and these four files are
     deliberately identical apart from this comment. Change one, change all four.
 
-      xslt/inc/customProtection.xsl   theme/oxygen-protection  (issue #175)
-      xslt/inc/customSearchFlag.xsl   theme/oxygen-hide-search (issue #178)
+      xslt/inc/customProtection.xsl   docs/oxygen-protection.md  (issue #175)
+      xslt/inc/customSearchFlag.xsl   docs/oxygen-hide-search.md (issue #178)
 
     Both are verbatim copies of their overlay's source; the three files these
     stylesheets import them from are template wiring and have no overlay

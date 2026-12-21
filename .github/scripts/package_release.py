@@ -1,26 +1,22 @@
 #!/usr/bin/env python3
 """Build the deterministic air-gap deliverable zip for a GitHub release.
 
-The archive mirrors "Project layout on the target" (README.md), the
-layout the repo itself now follows: the canonical scripts ship from
-``scripts/`` as-is; ``static/``, ``theme/`` (Oxygen overlays such as the
-GramFrame plugin), ``stock.wav``, ``requirements.txt`` and ``README.md``
-sit at the archive root. The operator extracts it straight
-over ``ROOT\\`` on the target — the dev-only mock tooling, ``source\\``
-and ``reports\\`` are not in the archive.
+The archive carries what the air-gapped target needs to publish its DITA in
+Oxygen, and nothing else: ``theme/`` (the ``pptx-transform`` publishing
+template, its per-concern design notes under ``docs/``, and ``glc-client/``,
+the .glc handler's per-PC install files),
+``static/`` (the common Welcome / Security pages) and ``README.md``. The
+operator extracts it over ``ROOT\\`` on the target.
 
-The root-level wrapper templates (``extract.py`` … ``snapshot.py`` plus
-the ``pipeline.py`` orchestrator) ship under a ``wrappers/`` subfolder,
-**not** at the archive root: an extract-over-``ROOT\\`` upgrade lands them
-in ``ROOT\\wrappers\\`` and so never clobbers the operator's tuned
-root-level copies. The operator copies up any new or missing wrapper (a
-fresh ``pipeline.py``, say) by hand and tunes its Config block once — see
-README.md, "Getting pipeline updates onto the target".
+No Python ships. The PPTX -> DITA generation pipeline was retired (git tag
+``generator-final``); the target edits and publishes its own DITA, so a
+release never touches it. ``theme/*.py`` (the dev-host ``sync.py``) is
+skipped likewise.
 
 Determinism: entries are sorted, every zip timestamp comes from
 ``--timestamp`` (CI passes the commit date), and the permission/platform
 fields are pinned — re-packaging the same commit yields a byte-identical
-archive, matching the pipeline's idempotency invariant.
+archive.
 
 Version stamp: ``theme/pptx-transform/resources/template-version.txt`` is
 committed as an ``(unreleased)`` placeholder. Given ``--version``, the
@@ -32,9 +28,9 @@ publication was built with can be read off the publication itself. The stamp
 carries no packaging time, so a re-package of the same commit is still
 byte-identical.
 
-Dev-host / CI tool only: this script is not part of the delivered
-pipeline and never runs on the air-gapped target.
+Dev-host / CI tool only: this script never runs on the air-gapped target.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -45,20 +41,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Loose files copied to the archive root (target ROOT\). run_pipeline.bat is
-# deliberately absent: it is a dev-host orchestrator, never used on target.
-ROOT_FILES = ("README.md", "requirements.txt", "stock.wav")
-
-# Root-level wrapper templates (and the pipeline.py orchestrator). They ship
-# under wrappers/ in the archive, never at the root, so an extract-over-ROOT\
-# upgrade can't overwrite the operator's tuned root-level copies; the operator
-# copies up any new/missing wrapper by hand. These are the only repo-root *.py
-# files, so the set is discovered rather than hand-listed.
-WRAPPERS = tuple(sorted(p.name for p in REPO_ROOT.glob("*.py")))
-
-# Dev-host-only helpers living in scripts/ that must not ship; every other
-# scripts/*.py is a canonical pipeline stage.
-DEV_ONLY_SCRIPTS = frozenset({"generate_mock_analysis_sheet.py"})
+# Loose files copied to the archive root (target ROOT\).
+ROOT_FILES = ("README.md",)
 
 # The committed placeholder the release stamps (archive name = repo path).
 VERSION_STAMP = "theme/pptx-transform/resources/template-version.txt"
@@ -71,20 +55,12 @@ ZIP_EPOCH = 315532800
 def collect_entries():
     """Return (source path, archive name) pairs sorted by archive name."""
     entries = []
-    for path in (REPO_ROOT / "scripts").glob("*.py"):
-        if path.name in DEV_ONLY_SCRIPTS:
-            continue
-        entries.append((path, "scripts/" + path.name))
     for name in ROOT_FILES:
         path = REPO_ROOT / name
         if path.is_file():
             entries.append((path, name))
         else:
             print(f"WARNING: expected root file missing: {name}", file=sys.stderr)
-    for name in WRAPPERS:
-        path = REPO_ROOT / name
-        if path.is_file():
-            entries.append((path, "wrappers/" + name))
     static_root = REPO_ROOT / "static"
     if static_root.is_dir():
         for path in static_root.rglob("*"):
@@ -92,19 +68,19 @@ def collect_entries():
                 entries.append((path, path.relative_to(REPO_ROOT).as_posix()))
     else:
         print("WARNING: static/ missing; archive carries no common pages", file=sys.stderr)
-    # theme/ carries the Oxygen overlay(s) the operator installs into the
-    # production publisher (e.g. the GramFrame plugin bundle + head fragment).
+    # theme/ carries the Oxygen publishing template the operator publishes
+    # with (GramFrame bundle, dark mode, marking, ...) and the .glc handler.
     # Unlike scripts/vendor/ (dev/CI-only), these must reach the air-gapped box.
     theme_root = REPO_ROOT / "theme"
     if theme_root.is_dir():
         for path in theme_root.rglob("*"):
             # theme/*.py is dev-host tooling for the design loop (sync.py),
-            # not an overlay the operator installs.
+            # not something the operator installs.
             if path.is_file() and not (path.parent == theme_root
                                        and path.suffix == ".py"):
                 entries.append((path, path.relative_to(REPO_ROOT).as_posix()))
     else:
-        print("WARNING: theme/ missing; archive carries no Oxygen overlays", file=sys.stderr)
+        print("WARNING: theme/ missing; archive carries no Oxygen template", file=sys.stderr)
     return sorted(entries, key=lambda entry: entry[1])
 
 
@@ -121,11 +97,11 @@ def stamp_text(version, tag, commit):
         "Oxygen copies this file into every published output, at\n"
         "  oxygen-webhelp/template/resources/template-version.txt\n"
         "so the release a publication was built with can be read off the\n"
-        "published output itself. The same version names the whole pipeline\n"
-        "release (scripts, wrappers, static pages and theme) it came in.\n"
+        "published output itself. The same version names the whole release\n"
+        "(template, .glc handler and static pages) it came in.\n"
         "\n"
         "Record the version above in the transfer record. See README.md,\n"
-        "\"Getting pipeline updates onto the target\".\n"
+        "\"Getting template updates onto the target\".\n"
     )
 
 

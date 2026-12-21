@@ -1,25 +1,18 @@
 name: Package release
 
 # Publishes the air-gap transfer artifact: a deterministic zip of the
-# deliverable files (the canonical scripts/ tree, static/, stock.wav,
-# requirements.txt, README.md) shaped to extract straight over ROOT\ on
+# deliverable files (theme/ - the Oxygen publishing template and the .glc
+# handler's per-PC files - static/ and README.md) shaped to extract straight over ROOT\ on
 # the target, plus a .sha256 to verify after the removable-media hop.
-# Root-level wrapper scripts ship under wrappers/ in the archive (so an
-# upgrade can't clobber an operator's tuned root-level copies); a wrapper
-# edit therefore triggers a release too. An edit to the dev-only mock-sheet
-# tool under scripts/ may cut a content-identical release — harmless.
-# See README.md — "Getting pipeline updates onto the target".
+# No Python ships: the generation pipeline was retired (tag generator-final).
+# See README.md — "Getting template updates onto the target".
 
 on:
   push:
     branches: [main]
     paths:
-      - 'scripts/*.py'
-      - '*.py'
       - 'static/**'
       - 'theme/**'
-      - 'stock.wav'
-      - 'requirements.txt'
       - 'README.md'
       - '.github/scripts/package_release.py'
       - '.github/workflows/package-release.yml'
@@ -42,20 +35,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
 
       # A red main must never cut a release; the suite runs in under a minute.
       - name: Gate on the unittest suite
-        run: |
-          pip install -r requirements.txt
-          python -m unittest discover tests/
+        run: python -m unittest discover tests/
 
       # The GramFrame bundle rides to the air-gapped target inside this zip,
       # where nobody can update it without another media hop — so a release
       # must not carry a pin that is already behind (issue #181). A stale pin
       # fails the release; the step never updates anything itself, because the
       # bump has to be a reviewed, tested commit (see the script header and
-      # theme/gramframe-oxygen/README.md). The API is tried first, then the
+      # theme/pptx-transform/docs/gramframe-oxygen.md). The API is tried first, then the
       # /releases/latest/download redirect; only when both are unreachable
       # does the step pass without a verdict.
       - name: Refuse to ship a stale GramFrame

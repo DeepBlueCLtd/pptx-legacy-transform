@@ -12,7 +12,7 @@
  * ways to use it:
  *
  *   1. The link itself becomes  glc:<full path>  - a custom URL scheme that
- *      theme/glc-launch/client/ registers on each student PC. Windows hands the
+ *      theme/glc-client/ registers on each student PC. Windows hands the
  *      path to a launcher that opens it with whatever .glc is associated with:
  *      the replay tool.
  *   2. A "Copy path" button beside it, for a PC without the handler: paste the
