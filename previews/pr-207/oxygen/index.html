@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>AAAC Gram Publications — Review Build</title>
 <!--
-    Hand-written index for the committed Oxygen sample builds.
+    Hand-written index for the committed Oxygen builds of every publication
+    in dita/.
 
     NOT produced by Oxygen. The two WebHelp scenarios each publish into
-    published/<edition>/${cfn}/, so this file sits above all four of them and
+    published/<edition>/${cfn}/, so this file sits above all twelve builds and
     survives every republish. theme/sync.py leaves it alone too: it only walks
     folders that contain an oxygen-webhelp/template, and this one does not.
 
@@ -99,9 +100,8 @@
 
 <main>
   <h1>AAAC Gram Publications</h1>
-  <p class="lede">Review build of the DITA publications produced by the PPTX migration pipeline, rendered by Oxygen WebHelp. Each publication is published twice, once per audience.</p>
-
-  <h2>Main &mdash; 2 weeks, 6 grams</h2>
+  <p class="lede">Oxygen WebHelp build of every publication in <code>dita/</code>. Each publication is published twice, once per audience.</p>
+  <h2>Main &mdash; 4 weeks, 215 grams</h2>
   <div class="cards">
     <a class="card instructor" href="instructor/main/index.html">
       <span class="edition">Instructor</span>
@@ -112,8 +112,7 @@
       <span class="what">Analysis sheets filtered out.</span>
     </a>
   </div>
-
-  <h2>Progress Test 1 &mdash; 3 grams</h2>
+  <h2>Progress Test 1 &mdash; 30 grams</h2>
   <div class="cards">
     <a class="card instructor" href="instructor/progress-test-1/index.html">
       <span class="edition">Instructor</span>
@@ -124,11 +123,54 @@
       <span class="what">Analysis sheets filtered out.</span>
     </a>
   </div>
-
+  <h2>Progress Test 2 &mdash; 30 grams</h2>
+  <div class="cards">
+    <a class="card instructor" href="instructor/progress-test-2/index.html">
+      <span class="edition">Instructor</span>
+      <span class="what">Full content, including the analysis sheet on every gram.</span>
+    </a>
+    <a class="card student" href="student/progress-test-2/index.html">
+      <span class="edition">Student</span>
+      <span class="what">Analysis sheets filtered out.</span>
+    </a>
+  </div>
+  <h2>Progress Test 3 &mdash; 30 grams</h2>
+  <div class="cards">
+    <a class="card instructor" href="instructor/progress-test-3/index.html">
+      <span class="edition">Instructor</span>
+      <span class="what">Full content, including the analysis sheet on every gram.</span>
+    </a>
+    <a class="card student" href="student/progress-test-3/index.html">
+      <span class="edition">Student</span>
+      <span class="what">Analysis sheets filtered out.</span>
+    </a>
+  </div>
+  <h2>Progress Test 4 &mdash; 30 grams</h2>
+  <div class="cards">
+    <a class="card instructor" href="instructor/progress-test-4/index.html">
+      <span class="edition">Instructor</span>
+      <span class="what">Full content, including the analysis sheet on every gram.</span>
+    </a>
+    <a class="card student" href="student/progress-test-4/index.html">
+      <span class="edition">Student</span>
+      <span class="what">Analysis sheets filtered out.</span>
+    </a>
+  </div>
+  <h2>Final Assessment 1 &mdash; 40 grams</h2>
+  <div class="cards">
+    <a class="card instructor" href="instructor/final-assessment-1/index.html">
+      <span class="edition">Instructor</span>
+      <span class="what">Full content, including the analysis sheet on every gram.</span>
+    </a>
+    <a class="card student" href="student/final-assessment-1/index.html">
+      <span class="edition">Student</span>
+      <span class="what">Analysis sheets filtered out.</span>
+    </a>
+  </div>
   <div class="note">
-    <p><strong>What differs between the two editions.</strong> They are built from the same DITA source; the student edition is the filtered pass. It drops the instructor-only analysis sheet from each gram, drops the matching entry from the gram's jump-link bar, and hides the search box.</p>
+    <p><strong>What differs between the two editions.</strong> They are built from the same DITA source; the student edition is the filtered pass. It drops the instructor-only analysis sheet from each gram, drops the matching entry from the gram's jump-link bar, and hides the search box. The instructor edition drops the student-only 7 Questions section.</p>
     <p><strong>On a gram page.</strong> Each spectrogram is an interactive viewer &mdash; hover for a cursor readout in time and frequency. The jump links in the toolbar move between the stages of a gram (<code>Lofar 1</code>, <code>Lofar 2</code>, &hellip;).</p>
-    <p><strong>Scope.</strong> This is a sample build for review, not the delivered publication, and the vessel names in it are placeholders.</p>
+    <p><strong>Scope.</strong> A review build, not the delivered publication: the vessel names are placeholders and the spectrograms are lightweight stand-in images at the real dimensions. The nine-page template sample is <a href="sample/" style="color:var(--accent)">here</a>.</p>
   </div>
 </main>
 
