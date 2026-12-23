@@ -29,7 +29,6 @@ These describe the project as it was. **Don't update them**, and don't rely on t
 | Document | Describes |
 | --- | --- |
 | [`specs/`](../specs), numbers 001 to 013, and [`high-level-spec.md`](../high-level-spec.md) | The design of the retired generator. Still the reference for why the DITA is shaped as it is |
-| [`backlog.md`](../backlog.md) | The generator's backlog. Current work is in [GitHub issues](https://github.com/DeepBlueCLtd/pptx-legacy-transform/issues) |
 | [`presentation/`](../presentation) | Slide walkthroughs from July 2026, shown on the project website |
 | [`theme/glc-client/TRIAL.md`](../theme/glc-client/TRIAL.md) | The trial of the `glc:` handler, with its results |
 
