@@ -4,6 +4,10 @@
 **Author**: Ian Mayo  
 **Date**: May 2026
 
+> **Historical record.** This describes the generator, which was retired in
+> December 2026 (git tag `generator-final`). For how the project works now,
+> see [`README.md`](README.md).
+
 ---
 
 ## 1. Project Background
