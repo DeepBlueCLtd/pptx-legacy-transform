@@ -21,6 +21,16 @@ tag **`generator-final`**. Do not reintroduce them on `main`
 generator's design and remains the reference for *why* the DITA is shaped as
 it is. The DITA is now edited directly.
 
+## Documentation
+
+Update the documentation in the same pull request as any change it describes.
+`docs/updating-docs.md` lists which documents to check for each kind of
+change, and which are historical records to leave alone. If none needs
+changing, say so in the pull request.
+
+Fill in the pull request template, `.github/pull_request_template.md`. Include
+images of any new or changed feature: `docs/updating-docs.md` says how.
+
 ## Commands
 
 ```bash

@@ -53,6 +53,7 @@ demo/oxygen-sample/    nine-page miniature publication + committed Oxygen builds
 scripts/publish_html.py  DITA-OT HTML preview (dev/CI only)
 pptx-transform.xpr     Oxygen project: the instructor and student scenarios
 tests/                 stdlib unittest suite; tests/web/ is the Jest layer
+docs/                  how the documentation is kept up to date
 .github/               CI, PR previews, gh-pages, release packaging, GramFrame bumps
 ```
 
@@ -60,6 +61,14 @@ tests/                 stdlib unittest suite; tests/web/ is the Jest layer
 generator copied it into each publication. Edit a page there **and** in each
 `dita/<pub>/` copy (they are deliberately duplicated, so each publication
 publishes on its own).
+
+## Keeping the documentation up to date
+
+Update the documentation in the same pull request as the change it
+describes. `docs/updating-docs.md` in the repository lists the documents,
+which to check for each kind of change, and when to review them all. (It is
+not part of the release zip.) If something in this README is wrong on the
+target, send the correction back: the next release overwrites this copy.
 
 ## Getting template updates onto the target — GitHub releases
 

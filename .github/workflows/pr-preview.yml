@@ -36,6 +36,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The merge commit and its parents: the documentation reminder
+          # compares the first parent (main) with the merge.
+          fetch-depth: 2
+
+      # Things the documentation describes. If one changed and no document
+      # did, the comment asks whether one should have. A GramFrame bump is
+      # left out, because the documents don't state its version. See
+      # docs/updating-docs.md.
+      - name: Does the documentation need a reminder?
+        id: docs
+        run: |
+          set -euo pipefail
+          changed() { ! git diff --quiet HEAD^1 HEAD -- "$@"; }
+          what=
+          if ! changed '*.md' ':!specs/'; then
+            if changed theme/ ':!*/gramframe.bundle.js' ':!*/VERSION'; then what+='the template, '; fi
+            if changed pptx-transform.xpr; then what+='the Oxygen project, '; fi
+            if changed scripts/ tests/ package.json .github/ ':!scripts/vendor/'; then what+='scripts, tests or workflows, '; fi
+          fi
+          echo "changed=${what%, }" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v5
         with:
@@ -121,6 +142,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.number }}
+          DOCS_REMINDER: ${{ steps.docs.outputs.changed }}
         run: |
           set -euo pipefail
           owner_lc=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
@@ -145,6 +167,11 @@ jobs:
             "Served from the **committed** builds (\`published/\`, \`demo/oxygen-sample/published/\`) — Oxygen is a licensed desktop publisher and cannot run on the runner. They only move when someone republishes by hand and commits, so on a PR that changes \`theme/\` but not those trees, this shows the *old* design." \
             "" \
             "_Rebuilt on every push to this PR; removed when the PR closes. (May take a minute for GitHub Pages to refresh.)_")
+          if [ -n "$DOCS_REMINDER" ]; then
+            body+=$(printf '\n\n%s\n\n%s' \
+              "📝 **Does the documentation need updating?**" \
+              "This PR changes ${DOCS_REMINDER}, but no document. [Which documents to check](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/updating-docs.md#when-to-update). If none needs changing, carry on.")
+          fi
           existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" \
             --jq "[.[] | select(.body | startswith(\"${marker}\")) | .id] | first // empty")
           if [ -n "$existing" ]; then

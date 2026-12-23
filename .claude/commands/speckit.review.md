@@ -208,16 +208,16 @@ Every review MUST produce a "NOT in scope" section listing work that was conside
 
 List existing code, modules, and flows (found in Step 3) that already partially solve sub-problems in this plan. State whether the plan reuses them or unnecessarily rebuilds them.
 
-### Deferred Items for BACKLOG.md
+### Deferred Items for GitHub issues
 
-Any deferred work that is genuinely valuable MUST be written up as potential BACKLOG.md entries. Each entry needs:
+Any deferred work that is genuinely valuable MUST be written up as potential GitHub issues. Each issue needs:
 
 * **What**: One-line description of the work
 * **Why**: The concrete problem it solves or value it unlocks
 * **Context**: Enough detail that someone picking this up in 3 months understands the motivation
 * **Depends on / blocked by**: Any prerequisites
 
-Do NOT write vague bullet points. Ask the user which deferred items they want captured before proposing backlog entries.
+Do NOT write vague bullet points. Ask the user which deferred items they want captured before proposing issues.
 
 ### Diagrams
 
