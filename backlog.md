@@ -1,5 +1,10 @@
 # Backlog
 
+> **Historical record.** This is the backlog of the generator, which was
+> retired in December 2026 (git tag `generator-final`). Don't add to it.
+> Current work is tracked in
+> [GitHub issues](https://github.com/DeepBlueCLtd/pptx-legacy-transform/issues).
+
 Prioritized list of features, capabilities, and technical debt for the PPTX → DITA migration pipeline.
 
 This document is the single source of truth for what's coming next. Items flow from idea → proposed → approved → specified → implementing → complete. Epics group related items into larger bodies of work.
