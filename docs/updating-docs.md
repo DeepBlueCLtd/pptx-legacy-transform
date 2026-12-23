@@ -64,6 +64,18 @@ Ordinary edits to gram content don't need a documentation change.
 
 A documentation change alone is rarely worth a transfer. If the old instructions would cause a mistake, put `[minor]` in the pull request title, so that the target knows to take it.
 
+## Pull requests: show the change
+
+A new pull request starts from a [template](../.github/pull_request_template.md). It asks for **images that let the reviewer check the change without running it**:
+
+- **A visible change:** before and after, taken at the same size. Say what to look at.
+- **A new feature:** each main state, and a phone-sized view if the layout changes.
+- **Nothing to see:** test output, a diagram or a sample of the result.
+
+Take the images from the real output. If it hasn't been republished from Oxygen yet, say so, and don't present a mock-up as the result. Check every image for names, file paths and real content, because the repository is public.
+
+**Adding an image.** On GitHub, drag it into the description. An AI assistant can't do that, so it commits the image to the pull request's branch, deletes it in the next commit, and links to the first commit: `https://raw.githubusercontent.com/DeepBlueCLtd/pptx-legacy-transform/<commit>/<path>`. The link keeps working and the image doesn't stay in the project.
+
 ## The reminder
 
 The preview comment on a pull request asks about the documentation when the template, the Oxygen project, a script, a test or a workflow changed and no document did. It doesn't block a merge, because some changes need no documentation.
